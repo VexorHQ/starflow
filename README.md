@@ -18,19 +18,34 @@ Repo: https://github.com/VexorHQ/starflow
 ## Modules
 
 - **Pay** — pay a username directly, or lock the money in a claimable balance and send a
-  claim link to someone who has no account yet. The link secret *is* the claimant account:
-  tapping it sponsors that account into existence, registers their chosen username
-  on-chain, and claims the waiting money — fees covered.
+  claim link (with a locally rendered QR code, no CDN) to someone who has no account yet.
+  The link secret *is* the claimant account: tapping it sponsors that account into
+  existence, registers their chosen username on-chain, and claims the waiting money —
+  fees covered. Also: payment-request links/QR anyone can pay in one tap, saved
+  contacts, and recurring payments that run from the dashboard when due.
 - **Payroll** — one transaction pays a whole borderless team; each person receives a
-  claimable balance, so nobody needs an account or trustline before payday.
+  claimable balance, so nobody needs an account or trustline before payday. Per-person
+  asset column (XLM or FLOW — FLOW converts by path payment for registered teammates),
+  payslips per employee (view + download as text), scheduled payroll, batch history.
 - **Escrow** — funds lock in a Soroban contract (`contracts/escrow`). The depositor
   releases them when the work is done, or refunds after the deadline. Neither side
-  trusts the other, or Starflow, with custody.
+  trusts the other, or Starflow, with custody. **Escrow v2** (`contracts/escrow-v2`)
+  adds milestone escrows: staged releases in order, either party can raise a dispute
+  that freezes releases, and a named arbiter decides who gets what is still locked.
+  Deadline reminders show on every escrow.
 - **Creator** — tip in XLM; the creator receives FLOW (or XLM) through a Stellar path
-  payment routed over live testnet DEX liquidity, quoted before you confirm.
+  payment routed over live testnet DEX liquidity, quoted before you confirm. Paid
+  tiers with subscribe links, subscriptions that renew on schedule, split payout
+  (a share of incoming tips forwarded to a collaborator, same asset, schedulable),
+  and creator analytics read from Horizon.
+- **Reputation + Analytics** — one score across modules (pay / payroll / escrow /
+  creator completions + on-chain movements) and a money-in/out dashboard with a
+  per-module volume breakdown, read from Horizon plus the browser's activity log.
 
-One dashboard holds all of it: username onboarding, multi-asset balance, and a history
-that shows people as usernames instead of 56-character addresses.
+One dashboard holds all of it — sidebar navigation on desktop, bottom nav on mobile:
+username onboarding, multi-asset balance, and a history that shows people as
+usernames instead of 56-character addresses. Schedules, contacts, tiers and slips
+live in the browser; every payment they trigger is a real testnet transaction.
 
 ## How the gasless part actually works
 
@@ -77,8 +92,9 @@ npm run serve                  # dashboard + sponsor service at http://localhost
 Contracts:
 
 ```sh
-cd contracts/escrow   && cargo test && stellar contract build && cd ../..
-cd contracts/registry && cargo test && stellar contract build && cd ../..
+cd contracts/escrow    && cargo test && stellar contract build && cd ../..
+cd contracts/escrow-v2 && cargo test && stellar contract build && cd ../..
+cd contracts/registry  && cargo test && stellar contract build && cd ../..
 npm run deploy:escrow    # uploads WASM + creates the contract on testnet
 npm run deploy:registry
 ```
@@ -94,6 +110,7 @@ Deployment details (contract IDs, transaction hashes) land in `deployment.json` 
 `asset.json`. Current testnet contracts:
 
 - Escrow: `CDHTM6JHKHK5OIXFBANMTWQASYX5IBB2C4VPH3TMARJTIBWVODUQ446K`
+- Escrow v2 (milestones + dispute + arbiter): `CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU`
 - Registry: `CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF`
 - Sponsor / FLOW issuer: `GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3`
 
@@ -110,3 +127,13 @@ Secrets stay in `.env.local` (git-ignored, mode 600).
   by sponsored reserves + fee-bump, localStorage usernames replaced by the Soroban
   registry, claim landing completed into a full claim flow, XLM→XLM tip replaced by a
   real XLM→FLOW path payment, and the dashboard verified by clicking it in a browser.
+- Round-3 submission drafting → `SUBMISSION-DRAFT.md` prepared (paste-ready DoraHacks
+  fields, honest hosting status, submit checklist, ~2-minute demo video script). The
+  round-3 feature expansion (Pay requests/QR/contacts/recurring, Payroll
+  schedules/payslips/multi-asset/batch history, Escrow milestones/arbiter disputes,
+  Creator subscriptions/tiers/payouts/analytics, reputation + analytics dashboard)
+  has since been built and proven: escrow-v2 deployed to testnet, cargo tests green
+  (escrow 4, registry 4, escrow-v2 8), and `scripts/e2e-browser.py` clicks every new
+  feature through the real dashboard (request paid, recurring run, FLOW payroll +
+  scheduled payroll, milestone release → dispute → arbiter resolution, tier +
+  subscription, split payout, reputation/analytics, mobile 390px bottom nav).

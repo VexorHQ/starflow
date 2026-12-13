@@ -3,6 +3,7 @@ export const horizon = new S.Horizon.Server("https://horizon-testnet.stellar.org
 export const sponsor = process.env.SPONSOR_SECRET ? S.Keypair.fromSecret(process.env.SPONSOR_SECRET) : null;
 export const CONFIG = {
   escrowContract: "CDHTM6JHKHK5OIXFBANMTWQASYX5IBB2C4VPH3TMARJTIBWVODUQ446K",
+  escrowV2Contract: "CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU",
   registryContract: "CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF",
 };
 import asset from "../asset.json" with { type: "json" };

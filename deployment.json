@@ -10,5 +10,11 @@
     "uploadTx": "b24ce37a06336ee1c56a57e871ffede51299070f0ca9f2c552e871ec9679ac40",
     "createTx": "ffb581c8c679d17159ad2dfc4ac55f954604f51530e03c0e0cb954a77a8a34d4",
     "deployedAt": "2026-12-13T10:28:32.327Z"
+  },
+  "escrowV2": {
+    "contractId": "CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU",
+    "uploadTx": "df08690ecde478a4e00ce59ca91f56d898d0e534f6dae15b6b6c5bf7ba7d7818",
+    "createTx": "f53735c05f932b1950ac71113a80d89e3483e39ca4ae0a6afe318bf4d16314a2",
+    "deployedAt": "2026-12-13T11:19:28.730Z"
   }
 }

@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Starflow browser E2E: click through the real dashboard on testnet.
 
-Flow: create sponsored account -> pay unknown username (claim link) ->
-open claim link in a fresh browser context -> claim -> tip creator in
-FLOW -> payroll -> escrow create+release -> history. Screenshots saved
-next to the repo root. Requires the sponsor server on localhost:4173 and
-playwright (PYTHONNOUSERSITE=0). Testnet only.
+Flow: create sponsored account -> pay unknown username (claim link + QR)
+-> claim in a fresh context -> tip creator in FLOW -> payroll (XLM,
+claim links, payslips) -> escrow create+release -> history -> contacts
+-> request-money link paid by the other user -> recurring payment run
+-> FLOW payroll + scheduled payroll -> third user claims -> milestone
+escrow v2 (release milestone, dispute, arbiter resolves) -> creator
+tier + subscription -> split payout -> creator analytics -> reputation
+-> analytics -> mobile 390px sidebar/bottom-nav check.
+Screenshots per panel saved next to the repo root. Requires the sponsor
+server on localhost:4173 and playwright (PYTHONNOUSERSITE=0).
+Testnet only.
 """
 import json
 import os
@@ -32,6 +38,11 @@ def wait_text(page, selector, needle, timeout=90_000):
         """([sel, txt]) => document.querySelector(sel)?.textContent.includes(txt)""",
         arg=[selector, needle], timeout=timeout)
     return page.text_content(selector)
+
+
+def shot(page, name):
+    page.screenshot(path=f"screenshot-{name}.png", full_page=True)
+    step(f"screenshot-{name}.png")
 
 
 proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
@@ -62,13 +73,15 @@ with sync_playwright() as pw:
     wait_text(page, "#balance", "100")
     step("balance seeded", page.text_content("#balance"))
 
-    # 2. Pay unknown username -> claim link.
+    # 2. Pay unknown username -> claim link (+ QR + copy button).
     page.fill("#pay-to", bob)
     page.fill("#pay-amount", "25")
     page.click("#pay-send")
     txt = wait_text(page, "#pay-out", "claim link")
     link = page.text_content("#pay-out .claimlink").strip()
-    step("pay claimable", link.split("#")[0] + "#claim=…")
+    assert page.query_selector("#pay-out .qr canvas"), "claim QR missing"
+    step("pay claimable + QR", link.split("#")[0] + "#claim=…")
+    shot(page, "pay")
 
     # 3. Bob opens the link in a fresh context and claims.
     ctx2 = browser.new_context(viewport={"width": 1280, "height": 900})
@@ -77,11 +90,10 @@ with sync_playwright() as pw:
     bob_page.wait_for_selector("#claim-panel", state="visible")
     assert bob_page.input_value("#claim-username") == bob
     bob_page.click("#claim-btn")
-    txt = wait_text(bob_page, "#claim-out", "Claimed 25 XLM")
+    txt = wait_text(bob_page, "#claim-out", "Claimed 25")
     step("claim redeemed", txt.strip()[:140])
     wait_text(bob_page, "#balance", "25")
-    bob_page.screenshot(path="screenshot-claim.png", full_page=True)
-    step("screenshot-claim.png")
+    shot(bob_page, "claim")
 
     # 4. Bob tips Alice in FLOW (path payment, quoted).
     bob_page.click("nav.tabs button[data-panel='creator']")
@@ -91,6 +103,7 @@ with sync_playwright() as pw:
     bob_page.click("#tip-send")
     txt = wait_text(bob_page, "#tip-out", "FLOW")
     step("tip XLM->FLOW", txt.strip()[:160])
+    shot(bob_page, "creator")
 
     # 5. Alice payroll: carol (unknown, claim link) + bob (registered).
     page.click("nav.tabs button[data-panel='payroll']")
@@ -98,8 +111,13 @@ with sync_playwright() as pw:
     page.click("#payroll-send")
     txt = wait_text(page, "#payroll-out", "Payroll done")
     step("payroll", re.sub(r"#claim=[A-Z2-7]+", "#claim=…", txt.strip())[:160])
+    carol_link = page.text_content("#payroll-out .claimlink").strip()
+    slips = page.text_content("#slip-list")
+    assert "Payslip" in slips and carol in slips, "payslips missing"
+    step("payslips rendered", slips.strip()[:120])
+    shot(page, "payroll")
 
-    # 6. Alice escrows to Bob and releases.
+    # 6. Alice escrows to Bob and releases (v1 contract).
     page.click("nav.tabs button[data-panel='escrow']")
     page.fill("#escrow-to", bob)
     page.fill("#escrow-amount", "10")
@@ -119,8 +137,147 @@ with sync_playwright() as pw:
         timeout=60_000)
     hist = page.text_content("#history-list")
     step("history", re.sub(r"\s+", " ", hist)[:220])
-    page.screenshot(path="screenshot-dashboard.png", full_page=True)
-    step("screenshot-dashboard.png")
+    shot(page, "history")
+
+    # 8. Contacts: save bob, chip appears.
+    page.click("nav.tabs button[data-panel='pay']")
+    page.fill("#pay-to", bob)
+    page.click("#contact-save")
+    wait_text(page, "#contact-list", bob)
+    step("contact saved", bob)
+
+    # 9. Request money: Alice creates link+QR, Bob opens and pays it.
+    page.fill("#request-amount", "3")
+    page.fill("#request-note", "e2e lunch")
+    page.click("#request-create")
+    wait_text(page, "#request-out", "Requesting")
+    req_link = page.text_content("#request-out .claimlink").strip()
+    assert page.query_selector("#request-out .qr canvas"), "request QR missing"
+    step("request link + QR", req_link.split("#")[0] + "#request=…")
+    bob_page.goto(req_link, wait_until="networkidle")
+    bob_page.wait_for_selector("#request-panel", state="visible")
+    bob_page.click("#request-pay-btn")
+    txt = wait_text(bob_page, "#request-pay-out", "Paid")
+    step("request paid by bob", txt.strip()[:140])
+
+    # 10. Recurring payment: schedule weekly, run now (real tx).
+    page.fill("#rec-to", bob)
+    page.fill("#rec-amount", "1")
+    page.click("#rec-create")
+    wait_text(page, "#rec-out", "Scheduled")
+    page.click("#rec-list [data-rec-run]")
+    txt = wait_text(page, "#rec-out", "Recurring payment sent")
+    step("recurring run", txt.strip()[:140])
+
+    # 11. FLOW payroll to registered bob + scheduled payroll run.
+    page.click("nav.tabs button[data-panel='payroll']")
+    page.fill("#payroll-list", f"{bob}, 4, FLOW")
+    page.evaluate("() => { document.querySelector('#payroll-out').textContent = ''; }")
+    page.click("#payroll-send")
+    txt = wait_text(page, "#payroll-out", "Payroll done")
+    assert "FLOW" in page.text_content("#slip-list")
+    step("payroll FLOW multi-asset", txt.strip()[:140])
+    page.fill("#payroll-sched-name", "e2e weekly")
+    page.click("#payroll-sched-create")
+    wait_text(page, "#payroll-sched-out", "Saved")
+    page.click("#payroll-sched-list [data-psched-run]")
+    txt = wait_text(page, "#payroll-sched-out", "Scheduled payroll")
+    step("scheduled payroll run", re.sub(r"\s+", " ", txt.strip())[:160])
+    assert "FLOW" in page.text_content("#payroll-batch-list")
+    step("payroll batch history", page.text_content("#payroll-batch-list").strip()[:120])
+
+    # 12. Carol claims her payroll link (becomes the arbiter).
+    ctx3 = browser.new_context(viewport={"width": 1280, "height": 900})
+    carol_page = ctx3.new_page()
+    carol_page.goto(carol_link, wait_until="networkidle")
+    carol_page.wait_for_selector("#claim-panel", state="visible")
+    carol_page.click("#claim-btn")
+    txt = wait_text(carol_page, "#claim-out", "Claimed 10")
+    step("carol claimed (arbiter)", txt.strip()[:120])
+
+    # 13. Milestone escrow v2: create 4+6, release #1, dispute,
+    #     arbiter Carol resolves to the freelancer.
+    page.click("nav.tabs button[data-panel='escrow']")
+    page.fill("#ms-to", bob)
+    page.fill("#ms-arbiter", carol)
+    page.fill("#ms-amounts", "4, 6")
+    page.fill("#ms-days", "14")
+    page.click("#ms-create")
+    txt = wait_text(page, "#ms-out", "Milestone escrow #")
+    ms_id = page.input_value("#ms-id")
+    step("milestone escrow create", f"id={ms_id} " + txt.strip()[:140])
+    page.click("#ms-release")
+    txt = wait_text(page, "#ms-action-out", "Released next milestone")
+    step("milestone 1 released", re.sub(r"\s+", " ", txt.strip())[:160])
+    page.click("#ms-dispute")
+    txt = wait_text(page, "#ms-action-out", "Dispute raised")
+    step("dispute raised", re.sub(r"\s+", " ", txt.strip())[:140])
+    carol_page.goto(BASE, wait_until="networkidle")
+    carol_page.click("nav.tabs button[data-panel='escrow']")
+    carol_page.fill("#ms-id", ms_id)
+    carol_page.click("#ms-resolve-ben")
+    txt = wait_text(carol_page, "#ms-action-out", "Arbiter decision")
+    step("arbiter resolved to freelancer", re.sub(r"\s+", " ", txt.strip())[:180])
+    page.click("#ms-load")
+    txt = wait_text(page, "#ms-action-out", "ResolvedToBeneficiary")
+    step("milestone escrow final status", re.sub(r"\s+", " ", txt.strip())[:180])
+    shot(page, "escrow")
+
+    # 14. Creator tier (Alice) + subscription (Bob pays first period).
+    page.click("nav.tabs button[data-panel='creator']")
+    page.fill("#tier-name", "Supporter")
+    page.fill("#tier-price", "2")
+    page.fill("#tier-perks", "early videos")
+    page.click("#tier-create")
+    txt = wait_text(page, "#tier-out", "is live")
+    step("creator tier created", txt.strip()[:120])
+    bob_page.goto(BASE, wait_until="networkidle")
+    bob_page.click("nav.tabs button[data-panel='creator']")
+    bob_page.fill("#sub-to", alice)
+    bob_page.fill("#sub-tier", "Supporter")
+    bob_page.fill("#sub-price", "2")
+    bob_page.click("#sub-create")
+    txt = wait_text(bob_page, "#sub-out", "Subscribed")
+    step("subscription first period", txt.strip()[:160])
+
+    # 15. Split payout: Alice sends 20% of incoming tips to Bob.
+    page.fill("#split-to", bob)
+    page.fill("#split-pct", "20")
+    page.click("#split-save")
+    wait_text(page, "#split-out", "Split saved")
+    page.click("#split-run")
+    txt = wait_text(page, "#split-out", "Split payout sent")
+    step("split payout", txt.strip()[:180])
+    page.click("#creator-analytics-load")
+    txt = wait_text(page, "#creator-analytics", "distinct supporters")
+    step("creator analytics", re.sub(r"\s+", " ", txt.strip())[:180])
+
+    # 16. Reputation + analytics dashboards.
+    page.click("nav.tabs button[data-panel='reputation']")
+    page.click("#reputation-load")
+    txt = wait_text(page, "#reputation-body", "reputation score")
+    step("reputation", re.sub(r"\s+", " ", txt.strip())[:200])
+    shot(page, "reputation")
+    page.click("nav.tabs button[data-panel='analytics']")
+    page.click("#analytics-load")
+    txt = wait_text(page, "#analytics-body", "Volume by module")
+    step("analytics", re.sub(r"\s+", " ", txt.strip())[:200])
+    shot(page, "analytics")
+
+    # 17. Dashboard (pay panel) + mobile 390px bottom-nav, no overflow.
+    page.click("nav.tabs button[data-panel='pay']")
+    shot(page, "dashboard")
+    mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    mob = mob_ctx.new_page()
+    mob.goto(BASE, wait_until="networkidle")
+    overflow = mob.evaluate(
+        "() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 0, f"mobile horizontal overflow: {overflow}px"
+    mob.click("nav.tabs button[data-panel='payroll']")
+    assert mob.is_visible("#panel-payroll")
+    step("mobile 390px bottom nav", f"overflow={overflow}px")
+    mob.screenshot(path="screenshot-mobile.png", full_page=True)
+    step("screenshot-mobile.png")
 
     browser.close()
 

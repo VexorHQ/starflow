@@ -92,6 +92,7 @@ createServer(async (req, res) => {
         network: "testnet",
         sponsor: sponsor?.publicKey() || null,
         escrowContract: deployment.contractId,
+        escrowV2Contract: deployment.escrowV2?.contractId || null,
         registryContract: deployment.registry?.contractId || null,
         flowAsset: asset?.flowAsset || null,
       });
