@@ -466,30 +466,67 @@ lucia, 25</textarea>
 
 
   <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
+    <div class="settings-wrap">
     <h2>Settings</h2>
-    <p class="lede">Your account, security, appearance and network — in one place.</p>
-    <div class="grid">
-      <div class="card"><h3>Profile</h3><p class="sub" id="settings-who">No account yet.</p>
-        <p class="sub" id="settings-explorer"></p>
-        <p class="sub">Username and settings are stored in the on-chain Soroban profile contract, so they follow you across browsers.</p></div>
-      <div class="card"><h3>Appearance</h3><p class="sub">Creamy light, warm dark, or follow your system.</p>
-        <div class="theme-row" role="group" aria-label="Theme">
-          <button type="button" data-theme-set="light">☀ Light</button>
-          <button type="button" data-theme-set="dark">☾ Dark</button>
-          <button type="button" data-theme-set="system">◐ System</button></div></div>
-      <div class="card"><h3>Security</h3><p class="sub">Encrypted passphrase backup, passkey vault, and adding another device.</p>
-        <div class="acct-actions" style="display:flex">
-          <button class="chip-btn" type="button" data-mirror="backup-download">Download backup</button>
-          <button class="chip-btn" type="button" data-mirror="passkey-create">Protect with passkey</button>
-          <button class="chip-btn" type="button" data-mirror="add-device">Add another device</button>
-          <button class="chip-btn" type="button" data-mirror="switch-account">Switch account</button>
-          <button class="chip-btn" type="button" data-mirror="sign-out">Sign out</button></div></div>
-      <div class="card"><h3>Scheduler</h3><p class="sub" id="settings-scheduler">Recurring payments, payroll schedules, subscriptions and split payouts run while Starflow is open; settings and processed IDs live on-chain so two tabs never double-pay.</p></div>
-      <div class="card"><h3>Assets &amp; trustlines</h3><p class="sub">Sponsored onboarding opens FLOW and USDC trustlines for you. Tips and payroll can arrive in XLM, FLOW or real testnet USDC via path payment.</p></div>
-      <div class="card"><h3>Network &amp; contracts</h3><p class="sub">Stellar testnet, demo funds only. Four Soroban contracts: registry, profile, escrow, milestone escrow.</p>
-        <p><a href="https://stellar.expert/explorer/testnet/contract/CCZS7EJJLSSQ4TBE4JN7NE2BBKJXGS7Q2HV3WBGCUOPBLPLZP4U6FRK2" target="_blank" rel="noopener">Registry</a> ·
-        <a href="https://stellar.expert/explorer/testnet/contract/CCJODIBNMBAOMNKV6KMG2FZBQ3KLYFKV2WGMMRA4DHATYVBSVEKQPP27" target="_blank" rel="noopener">Escrow v2</a> ·
-        <a href="https://github.com/VexorHQ/starflow" target="_blank" rel="noopener">Source</a></p></div>
+    <p class="lede">Account, appearance, security and network — grouped like an app.</p>
+
+    <div class="set-profile">
+      <div class="avatar set-avatar" id="settings-avatar" aria-hidden="true">✦</div>
+      <div class="set-profile-main">
+        <p class="set-who" id="settings-who">No account yet.</p>
+        <p class="set-addr" id="settings-addr">Pick a username on Home.</p>
+        <div class="set-chips"><span class="set-chip"><i class="dot-live"></i>Stellar testnet</span><span class="set-chip">Profile on-chain</span><span class="set-chip" id="settings-explorer"></span></div>
+      </div>
+      <button class="chip-btn" type="button" data-mirror="copy-address">Copy address</button>
+    </div>
+
+    <h3 class="set-head">Appearance</h3>
+    <div class="set-group">
+      <div class="set-row static"><span class="set-ico">◐</span><span class="set-text"><b>Theme</b><small>Creamy light, warm dark, or follow your system.</small></span></div>
+      <div class="theme-cards" role="group" aria-label="Theme">
+        <button type="button" data-theme-set="light"><span class="swatch sw-light"></span>☀ Light</button>
+        <button type="button" data-theme-set="dark"><span class="swatch sw-dark"></span>☾ Dark</button>
+        <button type="button" data-theme-set="system"><span class="swatch sw-system"></span>◐ System</button>
+      </div>
+    </div>
+
+    <h3 class="set-head">Security</h3>
+    <div class="set-group">
+      <button class="set-row" type="button" data-mirror="backup-download"><span class="set-ico">⛨</span><span class="set-text"><b>Encrypted backup</b><small>Passphrase-encrypted file — your recovery key.</small></span><span class="chev">›</span></button>
+      <button class="set-row" type="button" data-mirror="passkey-create"><span class="set-ico">⚿</span><span class="set-text"><b>Passkey vault</b><small id="settings-passkey-status">Protect this device with a passkey.</small></span><span class="chev">›</span></button>
+      <button class="set-row" type="button" data-mirror="add-device"><span class="set-ico">▣</span><span class="set-text"><b>Add another device</b><small>One-tap sign-in link + QR for a second device.</small></span><span class="chev">›</span></button>
+      <button class="set-row" type="button" data-mirror="switch-account"><span class="set-ico">⇄</span><span class="set-text"><b>Switch account</b><small>Saved accounts on this browser stay put.</small></span><span class="chev">›</span></button>
+      <button class="set-row danger" type="button" data-mirror="sign-out"><span class="set-ico">⎋</span><span class="set-text"><b>Sign out</b><small>Settings reload from on-chain when you return.</small></span><span class="chev">›</span></button>
+    </div>
+
+    <h3 class="set-head">Scheduler</h3>
+    <div class="set-group">
+      <div class="set-row static"><span class="set-ico pulse-ico">◷</span><span class="set-text"><b id="settings-scheduler">Scheduler starting…</b><small id="settings-sched-next">Recurring, payroll, subscriptions and splits run while Starflow is open — on-chain processed IDs stop two tabs double-paying.</small></span></div>
+    </div>
+
+    <h3 class="set-head">Assets &amp; trustlines</h3>
+    <div class="set-group" id="settings-assets">
+      <div class="set-row static"><span class="set-ico asset-ico">✦</span><span class="set-text"><b>XLM</b><small>Native Stellar asset</small></span><b class="set-bal" data-asset-bal="XLM">—</b></div>
+      <div class="set-row static"><span class="set-ico asset-ico flow">≋</span><span class="set-text"><b>FLOW</b><small>Trustline opened at sponsored onboarding</small></span><b class="set-bal" data-asset-bal="FLOW">—</b></div>
+      <div class="set-row static"><span class="set-ico asset-ico usdc">$</span><span class="set-text"><b>USDC</b><small>Real testnet USDC (Circle issuer)</small></span><b class="set-bal" data-asset-bal="USDC">—</b></div>
+      <div class="set-row static total"><span class="set-text"><b>Total</b><small id="settings-total-note">Tips and payroll can arrive in any of these via path payment.</small></span><b class="set-bal" id="settings-total">—</b></div>
+    </div>
+
+    <h3 class="set-head">Network &amp; contracts</h3>
+    <div class="set-group">
+      <div class="set-row static"><span class="set-ico">◎</span><span class="set-text"><b>Stellar testnet</b><small>Demo funds only — no real value.</small></span><span class="set-chip"><i class="dot-live"></i>Live</span></div>
+      <div class="set-row static contract"><span class="set-text"><b>Registry</b><small>CCZS7EJJ…U6FRK2</small></span><button class="chip-btn" type="button" data-copy="CCZS7EJJLSSQ4TBE4JN7NE2BBKJXGS7Q2HV3WBGCUOPBLPLZP4U6FRK2">Copy</button><a class="chip-btn link-btn" href="https://stellar.expert/explorer/testnet/contract/CCZS7EJJLSSQ4TBE4JN7NE2BBKJXGS7Q2HV3WBGCUOPBLPLZP4U6FRK2" target="_blank" rel="noopener">Explorer</a></div>
+      <div class="set-row static contract"><span class="set-text"><b>Profile</b><small>CC2IIKDS…URYTG2</small></span><button class="chip-btn" type="button" data-copy="CC2IIKDS7POOTVBIUKQNQNNK3ER2NKWR4Z4B4RMY2V5I2OUS67URYTG2">Copy</button><a class="chip-btn link-btn" href="https://stellar.expert/explorer/testnet/contract/CC2IIKDS7POOTVBIUKQNQNNK3ER2NKWR4Z4B4RMY2V5I2OUS67URYTG2" target="_blank" rel="noopener">Explorer</a></div>
+      <div class="set-row static contract"><span class="set-text"><b>Escrow</b><small>CALNRBNJ…SN4T</small></span><button class="chip-btn" type="button" data-copy="CALNRBNJJBC7BLJMN2NOBXZ6HLVC65E55DYRJP3QHBKUJSP6QDB7SN4T">Copy</button><a class="chip-btn link-btn" href="https://stellar.expert/explorer/testnet/contract/CALNRBNJJBC7BLJMN2NOBXZ6HLVC65E55DYRJP3QHBKUJSP6QDB7SN4T" target="_blank" rel="noopener">Explorer</a></div>
+      <div class="set-row static contract"><span class="set-text"><b>Milestone escrow</b><small>CCJODIBN…KQPP27</small></span><button class="chip-btn" type="button" data-copy="CCJODIBNMBAOMNKV6KMG2FZBQ3KLYFKV2WGMMRA4DHATYVBSVEKQPP27">Copy</button><a class="chip-btn link-btn" href="https://stellar.expert/explorer/testnet/contract/CCJODIBNMBAOMNKV6KMG2FZBQ3KLYFKV2WGMMRA4DHATYVBSVEKQPP27" target="_blank" rel="noopener">Explorer</a></div>
+    </div>
+
+    <h3 class="set-head">About</h3>
+    <div class="set-group">
+      <div class="set-row static"><img src="logo.svg" alt="" width="38" height="38" class="set-logo"><span class="set-text"><b>Starflow</b><small>Send money to a username — Stellar Hacks testnet demo.</small></span></div>
+      <button class="set-row" type="button" data-mirror="start-tour"><span class="set-ico">✦</span><span class="set-text"><b>60-second judge tour</b><small>Walk the six modules with highlights.</small></span><span class="chev">›</span></button>
+      <a class="set-row" href="https://github.com/VexorHQ/starflow" target="_blank" rel="noopener"><span class="set-ico">⌘</span><span class="set-text"><b>Source code</b><small>github.com/VexorHQ/starflow</small></span><span class="chev">›</span></a>
+    </div>
     </div>
   </section>
 

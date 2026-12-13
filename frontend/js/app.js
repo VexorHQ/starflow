@@ -312,6 +312,18 @@ function renderAccount() {
   if (se) se.innerHTML = me
     ? `<a href="https://stellar.expert/explorer/testnet/account/${me.publicKey}" target="_blank" rel="noopener">View my account on the explorer</a>`
     : "";
+  const sa = $("settings-avatar"), saddr = $("settings-addr");
+  if (sa) sa.textContent = me ? me.username[0].toUpperCase() : "✦";
+  if (saddr) saddr.textContent = me
+    ? me.publicKey.slice(0, 8) + "…" + me.publicKey.slice(-8)
+    : "Pick a username on Home.";
+  const pk = $("settings-passkey-status");
+  if (pk) pk.textContent = hasPasskeyVault()
+    ? "Vault active on this device — unlock with your passkey."
+    : passkeySupported()
+      ? "Protect this device with a passkey."
+      : "Passkey PRF is not supported in this browser — use the encrypted backup.";
+  renderSettingsScheduler();
   renderSavedAccounts();
 }
 
@@ -369,6 +381,16 @@ async function refreshBalance() {
     $("other-balances").textContent = lsGet("starflow-hide-balance", false) ? "" : others.length
       ? others.map((b) => `${fmt(b.balance)} ${b.asset_code}`).join(" · ")
       : "";
+    const hide = lsGet("starflow-hide-balance", false);
+    const byCode = { XLM: native ? Number(native.balance) : 0 };
+    for (const b of others) byCode[b.asset_code] = Number(b.balance);
+    document.querySelectorAll("[data-asset-bal]").forEach((el) => {
+      const v = byCode[el.dataset.assetBal];
+      el.textContent = hide ? "••••" : v == null ? "No trustline" : fmt(v);
+    });
+    const tot = $("settings-total");
+    if (tot) tot.textContent = hide ? "••••"
+      : Object.entries(byCode).map(([c, v]) => `${fmt(v)} ${c}`).join(" · ");
   } catch { $("balance").textContent = "—"; }
 }
 $("copy-address").addEventListener("click", async (ev) => {
@@ -2383,6 +2405,22 @@ let schedBusy = false, schedFailures = 0, schedTimer = null;
 function schedStatus(msg) {
   const el = $("scheduler-status");
   if (el) el.textContent = "Scheduler: " + msg;
+  renderSettingsScheduler(msg);
+}
+function renderSettingsScheduler(msg) {
+  const head = $("settings-scheduler"), next = $("settings-sched-next");
+  if (!head || !next) return;
+  if (msg) head.textContent = "Scheduler: " + msg;
+  const jobs = [
+    ...lsGet("starflow-recurring", []).map((r) => ["Recurring payment", r.nextDue]),
+    ...lsGet("starflow-payroll-schedules", []).map((r) => ["Payroll schedule", r.nextDue]),
+    ...lsGet("starflow-subscriptions", []).map((r) => ["Subscription", r.nextDue]),
+  ].filter(([, t]) => t).sort((a, b) => a[1] - b[1]);
+  next.textContent = !store.me
+    ? "Sign in to see scheduled payments. They run while Starflow is open."
+    : jobs.length
+      ? `Next: ${jobs[0][0]} · ${jobs[0][1] <= Date.now() ? "due now" : fmtDate(jobs[0][1])} · ${jobs.length} scheduled job${jobs.length > 1 ? "s" : ""}. On-chain processed IDs stop two tabs double-paying.`
+      : "Nothing scheduled yet. Recurring, payroll, subscriptions and splits run while Starflow is open.";
 }
 async function schedulerTick(reason = "tick") {
   if (schedBusy || !store.me || !settingsReady) return;
@@ -2466,3 +2504,11 @@ window.addEventListener("focus", () => schedulerTick("focus"));
   if (store.me) schedulerTick("load");
   else schedStatus("sign in to arm schedules");
 })();
+// Settings contract copy buttons.
+document.querySelectorAll("[data-copy]").forEach((b) =>
+  b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy);
+      b.textContent = "Copied ✓"; toast("Contract ID copied"); }
+    catch { b.textContent = "Copy failed"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 2000);
+  }));

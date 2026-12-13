@@ -352,6 +352,36 @@ with sync_playwright() as pw:
     assert alice in txt, f"settings profile stale: {txt}"
     assert "explorer" in page.text_content("#settings-explorer"), "settings explorer link"
     step("settings profile + explorer", txt.strip())
+    # Settings overhaul: grouped app cards, live status, copy buttons.
+    set_ui = page.evaluate("""() => ({
+      groups: document.querySelectorAll('#panel-settings .set-group').length,
+      heads: [...document.querySelectorAll('#panel-settings .set-head')].map(e => e.textContent),
+      avatar: document.getElementById('settings-avatar').textContent,
+      addr: document.getElementById('settings-addr').textContent,
+      themeCards: document.querySelectorAll('#panel-settings .theme-cards [data-theme-set]').length,
+      mirrors: document.querySelectorAll('#panel-settings [data-mirror]').length,
+      copies: document.querySelectorAll('#panel-settings [data-copy]').length,
+      sched: document.getElementById('settings-scheduler').textContent,
+      next: document.getElementById('settings-sched-next').textContent,
+      total: document.getElementById('settings-total').textContent,
+      xlm: document.querySelector('[data-asset-bal="XLM"]').textContent,
+      passkey: document.getElementById('settings-passkey-status').textContent,
+      overflow: document.documentElement.scrollWidth - innerWidth})""")
+    assert set_ui["groups"] >= 6 and set_ui["themeCards"] == 3, set_ui
+    assert set_ui["mirrors"] >= 6 and set_ui["copies"] == 4, set_ui
+    assert set_ui["avatar"] == alice[0].upper() and "…" in set_ui["addr"], set_ui
+    assert "Scheduler" in set_ui["sched"] and set_ui["next"], set_ui
+    assert "XLM" in set_ui["total"] and set_ui["xlm"] != "—", set_ui
+    assert set_ui["overflow"] <= 0, set_ui
+    page.evaluate("scrollTo(0,0)"); page.wait_for_timeout(600)
+    page.screenshot(path="screenshot-settings.png")
+    page.click("#panel-settings [data-theme-set='dark']")
+    page.wait_for_timeout(700)
+    assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"
+    page.screenshot(path="screenshot-settings-dark.png")
+    page.click("#panel-settings [data-theme-set='light']")
+    page.wait_for_timeout(700)
+    step("settings overhaul groups/status/theme", str(set_ui)[:200])
     nav_click(page, "home")
     page.click("#toggle-balance")
     assert page.text_content("#balance").strip() == "••••", page.text_content("#balance")

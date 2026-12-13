@@ -165,10 +165,7 @@ document.querySelectorAll("[data-mirror]").forEach(b=>b.addEventListener("click"
  const t=document.getElementById(b.dataset.mirror);
  if(t&&t.offsetParent!==null||t) t?.click();}));
 const syncSettings=()=>{const w=document.getElementById("who")?.textContent;
- const sw=document.getElementById("settings-who"); if(sw&&w) sw.textContent=w.startsWith("No account")?"No account yet.":w;
- const sc=document.getElementById("scheduler-status")?.textContent;
- const ss=document.getElementById("settings-scheduler");
- if(ss&&sc&&!ss.dataset.done){ss.textContent=sc+" — "+ss.textContent;ss.dataset.done=1;}};
+ const sw=document.getElementById("settings-who"); if(sw&&w) sw.textContent=w.startsWith("No account")?"No account yet.":w;};
 document.querySelector('nav.tabs button[data-panel="settings"]')
  ?.addEventListener("click",syncSettings);
 

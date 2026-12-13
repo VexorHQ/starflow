@@ -419,3 +419,22 @@ reduced-motion still respected, tap targets stay ≥56px;
 systematic-debugging → balance-block placement after thumb actions
 became the hero's last child, sponsor 504 root-caused to missing
 hash polling.
+
+## Settings overhaul
+
+Settings rebuilt as grouped app-style cards (Junes + JarvisAI):
+profile hero with avatar, account status chips and copy-address;
+Appearance with light/dark/system preview cards; Security rows for
+encrypted backup, passkey vault (live status), add-device, switch
+and sign-out; Scheduler with live status and next scheduled job;
+Assets & trustlines with per-asset balances and a total; Network &
+contracts with copy + explorer buttons for all four Soroban
+contracts; About with the judge tour and source link. Every old
+action still works through the same handlers (mirrored buttons);
+E2E asserts groups, theme cards, mirrors, copy buttons, scheduler
+status, asset total and zero overflow, desktop + mobile, light + dark.
+
+Skill → Perubahan: frontend-design/ui-ux-pro-max → grouped list
+hierarchy like a native app; a11y → 62px+ rows, aria-pressed theme
+cards; systematic-debugging → stale scheduler text in alive.js
+removed so live status has one owner.
