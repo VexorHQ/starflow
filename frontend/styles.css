@@ -24,7 +24,7 @@ body{margin:0;font-family:var(--font);color:var(--ink);line-height:1.55;min-heig
   radial-gradient(800px 600px at -10% 30%,#f6e3d3 0,transparent 55%),
   radial-gradient(700px 500px at 60% 110%,#f3e8cf 0,transparent 55%),
   linear-gradient(160deg,var(--cream-2),var(--cream) 55%,#f3ead8);
-  background-attachment:fixed}
+  background-repeat:no-repeat;background-size:100% 100vh,100% 100vh,100% 100vh,100% 100%}
 .starfield{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.45}
 .shell{position:relative;z-index:1;display:grid;grid-template-columns:272px 1fr;
   gap:26px;max-width:1240px;margin:0 auto;padding:26px 22px 60px}
@@ -294,7 +294,7 @@ html[data-theme="dark"]{--cream:#211812;--cream-2:#2a1f16;--ivory:#33261a;
  --amber-soft:#4a351c;--line:rgba(240,200,140,.18);--line-2:rgba(240,200,140,.34);
  --good:#7fce9f;--bad:#f0957f;--warn:#f0c46a;
  --shadow:0 18px 45px rgba(0,0,0,.45),0 3px 10px rgba(0,0,0,.35)}
-html[data-theme="dark"] body{background:radial-gradient(900px 520px at 85% -10%,#4a3319 0,transparent 60%),radial-gradient(800px 600px at -10% 30%,#3a2417 0,transparent 55%),linear-gradient(160deg,#2a1f16,#211812 55%,#1c140e);background-attachment:fixed}
+html[data-theme="dark"] body{background:radial-gradient(900px 520px at 85% -10%,#4a3319 0,transparent 60%),radial-gradient(800px 600px at -10% 30%,#3a2417 0,transparent 55%),linear-gradient(160deg,#2a1f16,#211812 55%,#1c140e);background-repeat:no-repeat;background-size:100% 100vh,100% 100vh,100% 100vh,100% 100%}
 html[data-theme="dark"] a{color:#f0c46a}
 html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:rgba(20,14,9,.55);color:var(--ink);border-color:var(--line-2)}
 html[data-theme="dark"] .side-inner{border-color:rgba(240,200,140,.22)}
@@ -996,3 +996,70 @@ html[data-theme="dark"] .stat,html[data-theme="dark"] .history li{
 }
 #analytics-body .stat-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 @media (min-width:861px){#analytics-body .stat-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* Round 14: attention inbox + chart axis */
+.attention{margin-top:14px;background:var(--milk-strong);border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:14px 16px;box-shadow:var(--shadow)}
+.attention h3{margin:0 0 10px}
+.attention-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  background:var(--ivory);border:1px solid var(--line);border-radius:var(--r-md);
+  padding:11px 13px;margin-top:8px;cursor:pointer;font:inherit;color:var(--ink);
+  min-height:52px;transition:transform .18s,border-color .18s}
+.attention-item:hover{transform:translateY(-1px);border-color:var(--line-2)}
+.attention-item>span:nth-child(2){flex:1;display:flex;flex-direction:column}
+.attention-item small{color:var(--muted)}
+.cf-axis{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.stat.net{outline:1.5px dashed rgba(201,122,18,.5);outline-offset:-5px}
+@media (max-width:640px){.attention{padding:12px}.attention-item{gap:9px;padding:10px}}
+
+/* Round 14 alive pass (Junes: still not alive enough) — visible but calm:
+   flowing aurora ribbons, breathing logo, panel stagger, ripple taps,
+   hover lift everywhere, chart/history entrances. Reduced-motion off. */
+.aurora{position:fixed;inset:-20% -10%;z-index:0;pointer-events:none;overflow:hidden}
+.aurora i{position:absolute;width:55vmax;height:34vmax;border-radius:50%;
+  filter:blur(70px);opacity:.5;mix-blend-mode:multiply}
+.aurora i:nth-child(1){background:radial-gradient(closest-side,#ffd98f,transparent);
+  top:-8%;left:-6%;animation:flowA 26s ease-in-out infinite alternate}
+.aurora i:nth-child(2){background:radial-gradient(closest-side,#f6c9a8,transparent);
+  top:38%;right:-14%;animation:flowB 32s ease-in-out infinite alternate}
+.aurora i:nth-child(3){background:radial-gradient(closest-side,#e8dfae,transparent);
+  bottom:-16%;left:26%;animation:flowA 38s ease-in-out infinite alternate-reverse}
+@keyframes flowA{to{transform:translate(9vw,6vh) rotate(14deg) scale(1.12)}}
+@keyframes flowB{to{transform:translate(-8vw,-7vh) rotate(-12deg) scale(1.08)}}
+html[data-theme="dark"] .aurora i{opacity:.28;mix-blend-mode:screen}
+.topbar-brand img,.brand-logo{animation:breathe 4.5s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.06) rotate(-2deg)}}
+.panel.active>*{animation:riseIn .55s cubic-bezier(.22,.9,.3,1) both}
+.panel.active>*:nth-child(2){animation-delay:.05s}.panel.active>*:nth-child(3){animation-delay:.1s}
+.panel.active>*:nth-child(4){animation-delay:.15s}.panel.active>*:nth-child(5){animation-delay:.2s}
+.panel.active>*:nth-child(n+6){animation-delay:.25s}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.btn,.chip-btn,.file-btn,nav.tabs button,.attention-item{position:relative;overflow:hidden;
+  transition:transform .16s ease,box-shadow .2s ease,background .2s ease}
+.btn:hover,.chip-btn:hover,.file-btn:hover{transform:translateY(-2px)}
+.btn:active,.chip-btn:active,.file-btn:active,nav.tabs button:active{transform:scale(.97)}
+.ripple{position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,244,214,.85),transparent 65%);
+  transform:translate(-50%,-50%) scale(0);animation:ripple .55s ease-out forwards}
+@keyframes ripple{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+.card,.account,.stat,.contact{transition:transform .22s ease,box-shadow .25s ease}
+.card:hover,.stat:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift)}
+input,select,textarea{transition:border-color .18s,box-shadow .18s,background .18s}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(240,176,74,.28)}
+nav.tabs button[aria-selected="true"] .ico{animation:iconPop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes iconPop{0%{transform:scale(.7) rotate(-8deg)}100%{transform:scale(1)}}
+.cf-day span{animation:barGrow .8s cubic-bezier(.22,.9,.3,1) both;transform-origin:bottom}
+@keyframes barGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.history li{animation:riseIn .45s ease both}
+.history li:nth-child(2){animation-delay:.04s}.history li:nth-child(3){animation-delay:.08s}
+.history li:nth-child(4){animation-delay:.12s}.history li:nth-child(n+5){animation-delay:.16s}
+.balance{transition:color .3s}
+.balance.tick{animation:tick .5s ease}
+@keyframes tick{30%{transform:scale(1.045);color:var(--amber)}}
+.toast,.out.ok{animation:riseIn .4s ease both}
+@media (prefers-reduced-motion:reduce){
+  .aurora i,.topbar-brand img,.brand-logo,.panel.active>*,.cf-day span,
+  .history li,.toast,.out.ok,nav.tabs button[aria-selected="true"] .ico,
+  .balance.tick{animation:none!important}
+  .btn:hover,.chip-btn:hover,.card:hover,.stat:hover{transform:none}
+}

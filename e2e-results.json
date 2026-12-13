@@ -1,12 +1,12 @@
 {
-  "alice": "e2e_alice_ee772",
-  "bob": "e2e_bob_ee772",
-  "carol": "e2e_carol_ee772",
-  "dave": "e2e_dave_ee772",
+  "alice": "e2e_alice_ef29b",
+  "bob": "e2e_bob_ef29b",
+  "carol": "e2e_carol_ef29b",
+  "dave": "e2e_dave_ef29b",
   "steps": [
     {
       "step": "onboard sponsored",
-      "detail": "Welcome, @e2e_alice_ee772. Your account was sponsored into existence \u2014 reserves and fees covered, 100 testnet XLM seeded, username registere"
+      "detail": "Welcome, @e2e_alice_ef29b. Your account was sponsored into existence \u2014 reserves and fees covered, 100 testnet XLM seeded, username registere"
     },
     {
       "step": "balance seeded",
@@ -22,7 +22,7 @@
     },
     {
       "step": "claim redeemed",
-      "detail": "Claimed 25.00 XLM, @e2e_bob_ee772. Your account was sponsored into existence and the claim fee was covered \u2014 you never needed gas. Claim tra"
+      "detail": "Claimed 25.00 XLM, @e2e_bob_ef29b. Your account was sponsored into existence and the claim fee was covered \u2014 you never needed gas. Claim tra"
     },
     {
       "step": "screenshot-claim.png",
@@ -30,11 +30,11 @@
     },
     {
       "step": "tip XLM->FLOW",
-      "detail": "Tipped @e2e_alice_ee772: paid 5.00 XLM, creator receives \u224810.00 FLOW via path payment. View transaction"
+      "detail": "Tipped @e2e_alice_ef29b: paid 5.00 XLM, creator receives \u224810.00 FLOW via path payment. View transaction"
     },
     {
       "step": "tip XLM->USDC real testnet asset",
-      "detail": "Tipped @e2e_alice_ee772: paid 5.00 XLM, creator receives \u224811.88 USDC via path payment. View transaction"
+      "detail": "Tipped @e2e_alice_ef29b: paid 5.00 XLM, creator receives \u224811.88 USDC via path payment. View transaction"
     },
     {
       "step": "screenshot-creator.png",
@@ -50,11 +50,11 @@
     },
     {
       "step": "payroll",
-      "detail": "Payroll done: 2 people, 20.00 XLM, one transaction, fee sponsored. View transactionClaim link for @e2e_carol_ee772:http://localhost:4173/#claim=\u2026&for=e2e_carol_"
+      "detail": "Payroll done: 2 people, 20.00 XLM, one transaction, fee sponsored. View transactionClaim link for @e2e_carol_ef29b:http://localhost:4173/#claim=\u2026&for=e2e_carol_"
     },
     {
       "step": "payslips rendered",
-      "detail": "Payslip \u2014 @e2e_carol_ee772\n        STARFLOW PAYSLIP (Stellar testnet demo)\n--------------------------------------\nEmploy"
+      "detail": "Payslip \u2014 @e2e_carol_ef29b\n        STARFLOW PAYSLIP (Stellar testnet demo)\n--------------------------------------\nEmploy"
     },
     {
       "step": "screenshot-payroll.png",
@@ -62,15 +62,15 @@
     },
     {
       "step": "escrow create",
-      "detail": "id=16 Escrow #16 locked: 10.00 XLM for @e2e_bob_ee772, refund unlocks in 7 days. View transaction"
+      "detail": "id=18 Escrow #18 locked: 10.00 XLM for @e2e_bob_ef29b, refund unlocks in 7 days. View transaction"
     },
     {
       "step": "escrow release",
-      "detail": "Released escrow #16. View transaction"
+      "detail": "Released escrow #18. View transaction"
     },
     {
       "step": "history",
-      "detail": " Contract call (username registry / escrow) 13 Dec 2026, 18:46 \u00b7 tx Contract call (username registry / escrow) 13 Dec 2026, 18:46 \u00b7 tx Sent to @e2e_bob_ee772 13 Dec 2026, 18:45 \u00b7 tx \u221210.00 XLM Tip received from @e2e_bob_"
+      "detail": " Contract call (username registry / escrow) 13 Dec 2026, 19:33 \u00b7 tx Contract call (username registry / escrow) 13 Dec 2026, 19:33 \u00b7 tx Sent to @e2e_bob_ef29b 13 Dec 2026, 19:33 \u00b7 tx \u221210.00 XLM Tip received from @e2e_bob_"
     },
     {
       "step": "history search filter",
@@ -82,7 +82,7 @@
     },
     {
       "step": "history CSV export",
-      "detail": "starflow-history-e2e_alice_ee772.csv"
+      "detail": "starflow-history-e2e_alice_ef29b.csv"
     },
     {
       "step": "screenshot-history.png",
@@ -90,7 +90,7 @@
     },
     {
       "step": "contact saved",
-      "detail": "e2e_bob_ee772"
+      "detail": "e2e_bob_ef29b"
     },
     {
       "step": "request link + QR",
@@ -98,27 +98,27 @@
     },
     {
       "step": "request paid by bob",
-      "detail": "Paid 3.00 XLM to @e2e_alice_ee772 for \u201ce2e lunch\u201d. View transaction"
+      "detail": "Paid 3.00 XLM to @e2e_alice_ef29b for \u201ce2e lunch\u201d. View transaction"
     },
     {
       "step": "recurring run",
-      "detail": "Recurring payment sent: 1.00 XLM to @e2e_bob_ee772. View transaction"
+      "detail": "Recurring payment sent: 1.00 XLM to @e2e_bob_ef29b. View transaction"
     },
     {
       "step": "payroll FLOW multi-asset",
-      "detail": "Payroll done: 2 people, 7.00 FLOW, one transaction, fee sponsored. View transactionClaim link for @e2e_dave_ee772:http://localhost:4173/#cla"
+      "detail": "Payroll done: 2 people, 7.00 FLOW, one transaction, fee sponsored. View transactionClaim link for @e2e_dave_ef29b:http://localhost:4173/#cla"
     },
     {
       "step": "payroll FLOW claim link for unregistered",
-      "detail": "e2e_dave_ee772"
+      "detail": "e2e_dave_ef29b"
     },
     {
       "step": "scheduled payroll run",
-      "detail": "Scheduled payroll \u201ce2e weekly\u201d ran. Payroll done: 2 people, 7.00 FLOW, one transaction, fee sponsored. View transactionClaim link for @e2e_dave_ee772:http://loc"
+      "detail": "Scheduled payroll \u201ce2e weekly\u201d ran. Payroll done: 2 people, 7.00 FLOW, one transaction, fee sponsored. View transactionClaim link for @e2e_dave_ef29b:http://loc"
     },
     {
       "step": "payroll batch history",
-      "detail": "13 Dec 2026, 18:46 \u00b7 2 people\n          (@e2e_bob_ee772 4.00 FLOW, @e2e_dave_ee772 3.00 FLOW)\n        tx\n        13 Dec "
+      "detail": "13 Dec 2026, 19:34 \u00b7 2 people\n          (@e2e_bob_ef29b 4.00 FLOW, @e2e_dave_ef29b 3.00 FLOW)\n        tx\n        13 Dec "
     },
     {
       "step": "payroll claim secrets local-only, never synced",
@@ -126,27 +126,27 @@
     },
     {
       "step": "carol claimed (arbiter)",
-      "detail": "Claimed 10.00 XLM, @e2e_carol_ee772. Your account was sponsored into existence and the claim fee was covered \u2014 you never"
+      "detail": "Claimed 10.00 XLM, @e2e_carol_ef29b. Your account was sponsored into existence and the claim fee was covered \u2014 you never"
     },
     {
       "step": "milestone escrow create",
-      "detail": "id=15 Milestone escrow #15 locked: 4.00 + 6.00 = 10.00 XLM for @e2e_bob_ee772, arbiter @e2e_carol_ee772. deadline 27 Dec 2026, 18:48 (14 days left"
+      "detail": "id=17 Milestone escrow #17 locked: 4.00 + 6.00 = 10.00 XLM for @e2e_bob_ef29b, arbiter @e2e_carol_ef29b. deadline 27 Dec 2026, 19:35 (14 days left"
     },
     {
       "step": "milestone 1 released",
-      "detail": "Released next milestone of escrow #15. View transactionMilestone escrow #15: Active \u00b7 1/2 milestones released (\u2713 4.00 \u00b7 \u25cb 6.00 XLM) \u00b7 released 4.00 of 10.00 XLM"
+      "detail": "Released next milestone of escrow #17. View transactionMilestone escrow #17: Active \u00b7 1/2 milestones released (\u2713 4.00 \u00b7 \u25cb 6.00 XLM) \u00b7 released 4.00 of 10.00 XLM"
     },
     {
       "step": "dispute raised",
-      "detail": "Dispute raised on escrow #15 \u2014 releases are frozen until the arbiter decides. View transactionMilestone escrow #15: Disputed \u00b7 1/2 milestone"
+      "detail": "Dispute raised on escrow #17 \u2014 releases are frozen until the arbiter decides. View transactionMilestone escrow #17: Disputed \u00b7 1/2 milestone"
     },
     {
       "step": "arbiter resolved to freelancer",
-      "detail": "Arbiter decision on #15: remaining funds paid to the freelancer. View transactionMilestone escrow #15: ResolvedToBeneficiary \u00b7 2/2 milestones released (\u2713 4.00 \u00b7 \u2713 6.00 XLM) \u00b7 relea"
+      "detail": "Arbiter decision on #17: remaining funds paid to the freelancer. View transactionMilestone escrow #17: ResolvedToBeneficiary \u00b7 2/2 milestones released (\u2713 4.00 \u00b7 \u2713 6.00 XLM) \u00b7 relea"
     },
     {
       "step": "milestone escrow final status",
-      "detail": "Milestone escrow #15: ResolvedToBeneficiary \u00b7 2/2 milestones released (\u2713 4.00 \u00b7 \u2713 6.00 XLM) \u00b7 released 10.00 of 10.00 XLMdeadline 27 Dec 2026, 18:48 (14 days left)depositor @e2e_al"
+      "detail": "Milestone escrow #17: ResolvedToBeneficiary \u00b7 2/2 milestones released (\u2713 4.00 \u00b7 \u2713 6.00 XLM) \u00b7 released 10.00 of 10.00 XLMdeadline 27 Dec 2026, 19:35 (14 days left)depositor @e2e_al"
     },
     {
       "step": "screenshot-escrow.png",
@@ -154,15 +154,15 @@
     },
     {
       "step": "creator tier created",
-      "detail": "Tier \u201cSupporter\u201d is live at 2.00 XLM/period. Share the subscribe link:http://localhost:4173/#subscribe=e2e_alice_ee772&t"
+      "detail": "Tier \u201cSupporter\u201d is live at 2.00 XLM/period. Share the subscribe link:http://localhost:4173/#subscribe=e2e_alice_ef29b&t"
     },
     {
       "step": "subscription first period",
-      "detail": "Subscribed to @e2e_alice_ee772 (Supporter): first period 2.00 XLM paid, renews every month from this dashboard. View transaction"
+      "detail": "Subscribed to @e2e_alice_ef29b (Supporter): first period 2.00 XLM paid, renews every month from this dashboard. View transaction"
     },
     {
       "step": "automatic split payout (no button)",
-      "detail": "Automatic split payout sent to @e2e_bob_ee772: 0.40 XLM + 0.60 XLM + 2.38 USDC + 2.00 FLOW (20% of 4 new incoming payment(s)). View transaction"
+      "detail": "Automatic split payout sent to @e2e_bob_ef29b: 0.40 XLM + 0.60 XLM + 2.38 USDC + 2.00 FLOW (20% of 4 new incoming payment(s)). View transaction"
     },
     {
       "step": "tier listed for creator",
@@ -194,7 +194,7 @@
     },
     {
       "step": "settings profile + explorer",
-      "detail": "Signed in as @e2e_alice_ee772"
+      "detail": "Signed in as @e2e_alice_ef29b"
     },
     {
       "step": "hide/show balance",
@@ -202,11 +202,11 @@
     },
     {
       "step": "payroll duplicate warning",
-      "detail": "2 people \u00b7 12.00 XLM total \u00b7 Duplicate username in the list. \u00b7 \u26a0 @e2e_bob_ee772 appears more than once \u2014 remove the dupl"
+      "detail": "2 people \u00b7 12.00 XLM total \u00b7 Duplicate username in the list. \u00b7 \u26a0 @e2e_bob_ef29b appears more than once \u2014 remove the dupl"
     },
     {
       "step": "analytics",
-      "detail": "+105.00XLM in (latest 50) \u221254.00XLM out +16.00FLOW in \u22128.00FLOW out +11.88USDC in \u22122.38USDC out XLM cashflow, last 14 days in \u00b7 out (hover a day for amounts) Volume by module pay 32.00 payroll 25.38 e"
+      "detail": "+105.00XLM in (latest 50) \u221254.00XLM out +16.00FLOW in \u22128.00FLOW out +11.88USDC in \u22122.38USDC out +51.00net XLM (latest 50) XLM cashflow, last 14 days 14 days ago in \u00b7 outtoday Volume by module pay 32.0"
     },
     {
       "step": "analytics 14-day cashflow chart",
@@ -218,15 +218,23 @@
     },
     {
       "step": "split bill exact shares + 3 pay links",
-      "detail": "10.00 XLM for \u201cdinner\u201d split 3 ways. Send each person their own link:@e2e_bob_ee772 owes 3.33 XLMhttp://localhost:4173/#request=e2e_alice_ee772&amount=3.3333334"
+      "detail": "10.00 XLM for \u201cdinner\u201d split 3 ways. Send each person their own link:@e2e_bob_ef29b owes 3.33 XLMhttp://localhost:4173/#request=e2e_alice_ef29b&amount=3.3333334"
     },
     {
       "step": "screenshot-pay.png",
       "detail": ""
     },
     {
+      "step": "attention inbox expired claim -> Pay",
+      "detail": "Needs attention\n    \n      act now\n      Claim link to @maya expired5 XLM is reclaimable by you now.\u203a"
+    },
+    {
+      "step": "screenshot-home.png",
+      "detail": ""
+    },
+    {
       "step": "dave claimed FLOW payroll",
-      "detail": "Claimed 3.00 FLOW, @e2e_dave_ee772. Your account was sponsored into existence and the claim fee was covered \u2014 you never needed gas. Claim tr"
+      "detail": "Claimed 3.00 FLOW, @e2e_dave_ef29b. Your account was sponsored into existence and the claim fee was covered \u2014 you never needed gas. Claim tr"
     },
     {
       "step": "dave FLOW balance",
@@ -238,7 +246,7 @@
     },
     {
       "step": "fresh browser signed in via link, fragment wiped",
-      "detail": "e2e_alice_ee772"
+      "detail": "e2e_alice_ef29b"
     },
     {
       "step": "scheduler status visible",
@@ -246,7 +254,7 @@
     },
     {
       "step": "profile contacts reloaded on-chain in fresh browser",
-      "detail": "e2e_bob_ee772"
+      "detail": "e2e_bob_ef29b"
     },
     {
       "step": "profile tiers reloaded on-chain in fresh browser",
@@ -254,11 +262,11 @@
     },
     {
       "step": "profile recurring schedule reloaded on-chain",
-      "detail": "e2e_bob_ee772"
+      "detail": "e2e_bob_ef29b"
     },
     {
       "step": "expiring claim link sent + tracked",
-      "detail": "e2e_erin_ee772"
+      "detail": "e2e_erin_ef29b"
     },
     {
       "step": "passkey PRF unsupported by virtual authenticator",
@@ -266,7 +274,7 @@
     },
     {
       "step": "receive pay link shown",
-      "detail": "e2e_alice_ee772"
+      "detail": "e2e_alice_ef29b"
     },
     {
       "step": "screenshot-home.png",
@@ -274,7 +282,7 @@
     },
     {
       "step": "open-amount pay link landing + chips + note",
-      "detail": "e2e_alice_ee772"
+      "detail": "e2e_alice_ef29b"
     },
     {
       "step": "service worker registered",

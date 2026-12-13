@@ -101,9 +101,9 @@ if (!reduced) {
   let pts = [];
   const sizeStars = () => {
     stars.width = innerWidth; stars.height = innerHeight;
-    pts = Array.from({ length: 70 }, () => ({
+    pts = Array.from({ length: 95 }, () => ({
       x: Math.random() * stars.width, y: Math.random() * stars.height,
-      r: Math.random() * 1.4 + 0.3, s: Math.random() * 0.08 + 0.02,
+      r: Math.random() * 1.9 + 0.5, s: Math.random() * 0.08 + 0.02,
       tw: Math.random() * Math.PI * 2 }));
   };
   sizeStars(); addEventListener("resize", sizeStars);
@@ -111,7 +111,7 @@ if (!reduced) {
     ctx.clearRect(0, 0, stars.width, stars.height);
     for (const p of pts) {
       p.y -= p.s; if (p.y < -2) { p.y = stars.height + 2; p.x = Math.random() * stars.width; }
-      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t / 900 + p.tw));
+      ctx.globalAlpha = 0.4 + 0.45 * (0.5 + 0.5 * Math.sin(t / 900 + p.tw));
       ctx.fillStyle = "#f3c877";
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
     }
@@ -198,3 +198,26 @@ document.getElementById("topbar-home")?.addEventListener("click",()=>{
  document.querySelector('nav.tabs button[data-panel="home"]')?.click();
  scrollTo({top:0,behavior:reduced?"auto":"smooth"});});
 setNav(false);
+
+// Round 14 alive pass: aurora ribbons + tap ripple + balance tick.
+// Decorative only, reduced-motion respected.
+if (!reduced) {
+  const aurora = document.createElement("div");
+  aurora.className = "aurora"; aurora.setAttribute("aria-hidden", "true");
+  aurora.innerHTML = "<i></i><i></i><i></i>";
+  document.body.prepend(aurora);
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest?.(".btn,.chip-btn,.file-btn,nav.tabs button,.attention-item");
+    if (!btn) return;
+    const r = btn.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
+    const rip = document.createElement("span");
+    rip.className = "ripple";
+    rip.style.cssText = `left:${e.clientX - r.left}px;top:${e.clientY - r.top}px;width:${d}px;height:${d}px`;
+    btn.appendChild(rip);
+    setTimeout(() => rip.remove(), 600);
+  }, { passive: true });
+  const bal = document.getElementById("balance");
+  if (bal) new MutationObserver(() => {
+    bal.classList.remove("tick"); void bal.offsetWidth; bal.classList.add("tick");
+  }).observe(bal, { childList: true, characterData: true, subtree: true });
+}

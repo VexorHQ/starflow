@@ -1,7 +1,7 @@
 // Unit tests for frontend/js/util.js (pure helpers + backup crypto).
 globalThis.localStorage = { _:{}, getItem(k){return this._[k]??null}, setItem(k,v){this._[k]=v} };
 const { esc, fmt, b64, unb64, lsGet, parsePayrollCsv, payrollTotals,
-  filterHistory, historyCsv, classifyOps, reputationScore, splitBill, cashflowByDay } = await import("../frontend/js/util.js");
+  filterHistory, historyCsv, classifyOps, reputationScore, splitBill, cashflowByDay, attentionItems } = await import("../frontend/js/util.js");
 const assert=(c,m)=>{ if(!c) throw new Error(m); };
 assert(esc('<a href="x">&\'')==="&lt;a href=&quot;x&quot;&gt;&amp;&#39;","esc");
 assert(fmt(1234.5)==="1,234.50","fmt");
@@ -56,4 +56,9 @@ assert(splitBill(0,["maya"]).length===0 && splitBill(5,[]).length===0,"split inv
 const now=Date.UTC(2026,11,14,12);
 const cf=cashflowByDay([{at:now,amount:5},{at:now,amount:-2},{at:now-13*86400000,amount:1},{at:now-20*86400000,amount:9}],14,now);
 assert(cf.length===14 && cf[13].in===5 && cf[13].out===2 && cf[0].in===1,"cashflow buckets");
-console.log("util unit tests OK (27)");
+const att=attentionItems({claims:[{to:"maya",amount:"5",asset:"XLM",expiresAt:now-1000},{to:"kenji",amount:"3",asset:"USDC",expiresAt:now+3600000},{to:"lucia",amount:"1",asset:"XLM",expiresAt:now+9*86400000},{to:"noexp",amount:"1",asset:"XLM",expiresAt:null}],recurring:[{to:"maya",amount:5,nextDue:now-5}],payrollSchedules:[{name:"Friday",entries:[1,2],nextDue:now+99999}],subscriptions:[{to:"lucia",tier:"Pro",nextDue:now-1}]},now);
+assert(att.length===4,"attention count "+JSON.stringify(att));
+assert(att[0].tone==="bad" && att[0].panel==="pay","attention expired first");
+assert(att.some(i=>i.panel==="creator"),"attention subscription");
+assert(attentionItems({},now).length===0,"attention empty");
+console.log("util unit tests OK (31)");

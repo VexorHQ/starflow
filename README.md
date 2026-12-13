@@ -359,3 +359,27 @@ frozen until the incoming profile loads. Recurring/payroll/subscription
 runs also gained in-flight guards against double-pay clicks. Note:
 payroll claim links synced by earlier rounds must be treated as exposed
 (testnet demo funds only).
+
+## Round 14
+
+**Needs-attention inbox** (Home): expired claim links (reclaimable now),
+links expiring within 48 hours, and due recurring/payroll/subscription
+runs surface in one list, soonest first; tapping an item jumps to the
+module that fixes it. `attentionItems` is a pure function in
+`frontend/js/util.js` with unit tests, and the E2E seeds an expired
+claim and asserts the inbox + jump. Analytics gained a net-XLM stat and
+a labelled cashflow axis; zero days no longer draw fake bars. The
+background gradient seam is fixed.
+
+Alive pass (Junes: still not alive enough): flowing aurora ribbons and a
+denser twinkling starfield behind the creamy glass, breathing logo,
+staggered panel entrances, tap ripples, hover lift on cards/buttons,
+focus glow on inputs, icon pop on the active module, growing chart
+bars, staggered history rows, and a balance tick when it changes.
+Everything decorative, `prefers-reduced-motion` turns it off, and two
+frames 1.8s apart verify the ambient motion is real but calm.
+
+Skill → Perubahan: frontend-design/motion-design → ambient life that
+answers the eye without shouting; ui-ux-pro-max → one inbox at the
+decision point instead of nine panels to patrol; systematic-debugging →
+gradient seam and fake zero bars root-caused, not papered over.

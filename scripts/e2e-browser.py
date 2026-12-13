@@ -383,6 +383,21 @@ with sync_playwright() as pw:
     assert page.locator("#splitbill-out .claimlink").count() == 3
     step("split bill exact shares + 3 pay links", re.sub(r"\s+", " ", txt.strip())[:160])
     shot(page, "pay")
+    # Round 14 attention inbox: an expired claim link surfaces on Home
+    # and tapping it jumps to Pay.
+    page.evaluate("""() => { const k='starflow-sent-claims';
+      const v=JSON.parse(localStorage.getItem(k)||'[]');
+      v.unshift({id:'e2e-expired',to:'maya',amount:'5',asset:'XLM',
+        expiresAt:Date.now()-1000,claimant:'GAAA'});
+      localStorage.setItem(k,JSON.stringify(v)); }""")
+    nav_click(page, "home")
+    txt = wait_text(page, "#attention", "Needs attention", timeout=15_000)
+    assert "expired" in txt and "reclaimable" in txt, txt
+    page.click("#attention .attention-item")
+    page.wait_for_selector("#panel-pay.active", timeout=10_000)
+    step("attention inbox expired claim -> Pay", txt.strip()[:140])
+    nav_click(page, "home")
+    shot(page, "home")
 
     # 17. Dave claims his FLOW payroll link (sponsored trustline + claim).
     ctx4 = browser.new_context(viewport={"width": 1280, "height": 900})

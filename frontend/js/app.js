@@ -2,7 +2,7 @@ import { CONFIG, FLOW, USDC, ASSETS, HORIZON, RPC_URL, PASSPHRASE, NATIVE_SAC } 
 import "./alive.js";
 import { $, lsGet, esc, fmt, fmtDate, b64, unb64, backupKey,
   parsePayrollCsv, payrollTotals, filterHistory, historyCsv,
-  classifyOps, reputationScore, MODULE_POINTS, splitBill, cashflowByDay } from "./util.js";
+  classifyOps, reputationScore, MODULE_POINTS, splitBill, cashflowByDay, attentionItems } from "./util.js";
 import { createPasskeyVault, unlockPasskeyVault, hasPasskeyVault, passkeySupported } from "./passkey.js";
 const StellarSdk = window.StellarSdk;
 
@@ -651,6 +651,7 @@ function showPanel(name) {
   moveNavIndicator();
   document.querySelectorAll("section.panel").forEach((p) => p.classList.remove("active"));
   $("panel-" + name).classList.add("active");
+  if (name === "home") renderAttention();
 }
 document.querySelectorAll("nav.tabs button").forEach((btn) =>
   btn.addEventListener("click", () => showPanel(btn.dataset.panel)));
@@ -842,6 +843,7 @@ function renderSentClaims() {
       <div class="out" id="reclaim-out-${esc(c.id)}"></div></div>`;
   }).join("")
     : `<div class="empty">No claim links sent yet. Pay a username that has no account and the link shows up here, with its expiry.</div>`;
+  renderAttention();
   el.querySelectorAll("[data-reclaim]").forEach((b) =>
     b.addEventListener("click", () => reclaimClaim(b.dataset.reclaim)));
 }
@@ -1947,16 +1949,17 @@ $("analytics-load").addEventListener("click", async () => {
         <div class="stat"><div class="v">−${fmt(outFlow)}</div><div class="k">FLOW out</div></div>
         <div class="stat"><div class="v">+${fmt(inUsdc)}</div><div class="k">USDC in</div></div>
         <div class="stat"><div class="v">−${fmt(outUsdc)}</div><div class="k">USDC out</div></div>
+        <div class="stat net"><div class="v">${inXlm - outXlm >= 0 ? "+" : "−"}${fmt(Math.abs(inXlm - outXlm))}</div><div class="k">net XLM (latest 50)</div></div>
       </div>
       <h3 style="margin-top:8px">XLM cashflow, last 14 days</h3>
       <div class="cashflow" role="img" aria-label="Daily XLM in and out for the last 14 days">${(() => {
         const days = cashflowByDay(flowRows);
         const peak = Math.max(1, ...days.map((d) => Math.max(d.in, d.out)));
         return days.map((d) => `<div class="cf-day" title="${new Date(d.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}: in ${fmt(d.in)}, out ${fmt(d.out)} XLM">
-          <span class="cf-in" style="height:${Math.max(2, d.in / peak * 72)}px"></span>
-          <span class="cf-out" style="height:${Math.max(2, d.out / peak * 72)}px"></span></div>`).join("");
+          <span class="cf-in" style="height:${d.in ? Math.max(3, d.in / peak * 72) : 0}px"></span>
+          <span class="cf-out" style="height:${d.out ? Math.max(3, d.out / peak * 72) : 0}px"></span></div>`).join("");
       })()}</div>
-      <p class="sub"><span class="cf-key in"></span> in · <span class="cf-key out"></span> out (hover a day for amounts)</p>
+      <p class="sub cf-axis"><span>14 days ago</span><span><span class="cf-key in"></span> in · <span class="cf-key out"></span> out</span><span>today</span></p>
       <h3 style="margin-top:8px">Volume by module</h3>
       <div class="bars">${mods.map((m) => `
         <div class="bar-row"><span>${m}</span>
@@ -2150,7 +2153,25 @@ $("backup-file").addEventListener("change", async (ev) => {
   ev.target.value = "";
 });
 
+function renderAttention() {
+  const el = $("attention"); if (!el) return;
+  const items = store.me ? attentionItems({
+    claims: lsGet("starflow-sent-claims", []),
+    recurring: lsGet("starflow-recurring", []),
+    payrollSchedules: lsGet("starflow-payroll-schedules", []),
+    subscriptions: lsGet("starflow-subscriptions", []),
+  }) : [];
+  el.innerHTML = items.length ? `<div class="attention"><h3>Needs attention</h3>
+    ${items.map((i) => `<button type="button" class="attention-item" data-attention="${i.panel}">
+      <span class="pill ${i.tone === "bad" ? "bad" : "warn"}">${i.tone === "bad" ? "act now" : "soon"}</span>
+      <span><b>${esc(i.title)}</b><small>${esc(i.detail)}</small></span><span aria-hidden="true">›</span>
+    </button>`).join("")}</div>` : "";
+  el.querySelectorAll("[data-attention]").forEach((b) =>
+    b.addEventListener("click", () => { showPanel(b.dataset.attention);
+      $("panel-" + b.dataset.attention).scrollIntoView({ behavior: "smooth" }); }));
+}
 function renderAllLists() {
+  renderAttention();
   renderPayrollPreview();
   renderContacts();
   renderSentClaims();

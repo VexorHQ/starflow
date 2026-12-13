@@ -94,6 +94,29 @@ export function cashflowByDay(rows, days = 14, now = Date.now()) {
   return buckets;
 }
 
+// Home inbox: what needs the operator, soonest first. Pure so the
+// ordering is testable; caller renders and wires the panel jumps.
+export function attentionItems({ claims = [], recurring = [],
+  payrollSchedules = [], subscriptions = [] } = {}, now = Date.now()) {
+  const items = [];
+  for (const c of claims || []) {
+    if (!c.expiresAt) continue;
+    if (c.expiresAt <= now) items.push({ panel: "pay", tone: "bad", at: c.expiresAt,
+      title: `Claim link to @${c.to} expired`,
+      detail: `${c.amount} ${c.asset} is reclaimable by you now.` });
+    else if (c.expiresAt - now <= 48 * 3600000) items.push({ panel: "pay", tone: "warn", at: c.expiresAt,
+      title: `Claim link to @${c.to} expires soon`,
+      detail: `${c.amount} ${c.asset} unclaimed — nudge them or reclaim after expiry.` });
+  }
+  const due = (list, panel, label) => { for (const r of list || [])
+    if (r.nextDue && r.nextDue <= now) items.push({ panel, tone: "warn", at: r.nextDue,
+      title: label(r), detail: "Due now — runs while Starflow is open, or run it yourself." }); };
+  due(recurring, "pay", (r) => `Recurring ${r.amount} XLM to @${r.to}`);
+  due(payrollSchedules, "payroll", (r) => `Payroll “${r.name}” (${(r.entries || []).length} people)`);
+  due(subscriptions, "creator", (r) => `Subscription @${r.to} · ${r.tier}`);
+  return items.sort((a, b) => a.at - b.at).slice(0, 6);
+}
+
 // Passphrase backup crypto (PBKDF2 -> AES-GCM via WebCrypto).
 export const b64 = (buf) => {
   const bytes = new Uint8Array(buf); let bin = "";
