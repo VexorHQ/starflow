@@ -346,3 +346,16 @@ requests already live, availability feedback at the moment of typing;
 a11y → status text with `role="status"`, contrast fixes, chart with
 `role="img"` label + per-day titles; systematic-debugging → dark-mode
 caption root cause (white card, themed text).
+
+Security review in the same round found and fixed two P0s before they
+could hurt anyone on mainnet-shaped usage: payroll claim links (which
+carry secrets) were inside the batch history that syncs to the public
+profile contract — links now live only in the employer's browser, the
+synced payload is stripped at queue time, and legacy local batches are
+cleaned and re-synced; and synced settings were global across accounts,
+so switching accounts could run the previous account's schedules —
+settings now snapshot/restore per username and the scheduler stays
+frozen until the incoming profile loads. Recurring/payroll/subscription
+runs also gained in-flight guards against double-pay clicks. Note:
+payroll claim links synced by earlier rounds must be treated as exposed
+(testnet demo funds only).

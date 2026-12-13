@@ -38,13 +38,19 @@ function queueProfileSync(localKey) {
   if (!chainKey || !CONFIG.profileContract || !store.me) return;
   const owner = store.me.publicKey;
   clearTimeout(syncTimers[localKey]);
+  const queuedRaw = localStorage.getItem(localKey) ?? "null";
+  const queuedT = syncMeta()[localKey] || Date.now();
   syncTimers[localKey] = setTimeout(() => {
     syncChain = syncChain.then(async () => {
       // Timestamped wrapper: deletions must win over the older on-chain
       // copy instead of resurrecting via union-merge on next sign-in.
-      const raw = localStorage.getItem(localKey) ?? "null";
-      let value; try { value = JSON.parse(raw); } catch { value = null; }
-      const payload = JSON.stringify({ t: syncMeta()[localKey] || Date.now(), v: value });
+      let value; try { value = JSON.parse(queuedRaw); } catch { value = null; }
+      // Claim links carry secrets: they must NEVER reach the public
+      // profile contract, whatever older local data still holds.
+      if (localKey === "starflow-payroll-batches" && Array.isArray(value))
+        value = value.map((b) => ({ ...b, entries: (b.entries || [])
+          .map((e) => ({ ...e, link: null })) }));
+      const payload = JSON.stringify({ t: queuedT, v: value });
       if (payload.length > 8000) {
         console.warn("profile sync skipped, value too large", chainKey, payload.length);
         return;
@@ -129,6 +135,11 @@ async function loadProfile() {
     let chainV = chainValue;
     try { const c = JSON.parse(chainValue); if (c && "v" in c) chainV = JSON.stringify(c.v); } catch {}
     if (merged !== chainV) queueProfileSync(localKey);
+  }
+  const legacy = lsGet("starflow-payroll-batches", []);
+  if (legacy.some((b) => (b.entries || []).some((e) => e.link))) {
+    lsSet("starflow-payroll-batches", legacy.map((b) => ({ ...b,
+      entries: b.entries.map((e) => ({ ...e, link: null })) })));
   }
   if (loaded) renderAllLists();
   return loaded;
@@ -303,6 +314,38 @@ function renderAccount() {
     : "";
   renderSavedAccounts();
 }
+
+// Settings are per-account: snapshot the outgoing account's synced
+// settings, clear the shared slots, restore the incoming account's —
+// otherwise a switch could run (and re-sync) the previous account's
+// schedules from the new account's balance. Scheduler stays frozen
+// until the incoming profile has loaded.
+let settingsReady = true;
+function snapshotSettings(username) {
+  if (!username) return;
+  const all = lsGet("starflow-settings-by-user", {});
+  all[username] = { meta: syncMeta() };
+  for (const k of Object.keys(SYNC_KEYS)) all[username][k] = localStorage.getItem(k);
+  localStorage.setItem("starflow-settings-by-user", JSON.stringify(all));
+}
+function restoreSettings(username) {
+  const snap = lsGet("starflow-settings-by-user", {})[username];
+  for (const k of Object.keys(SYNC_KEYS)) {
+    if (snap && snap[k] != null) localStorage.setItem(k, snap[k]);
+    else localStorage.removeItem(k);
+  }
+  localStorage.setItem("starflow-sync-meta",
+    JSON.stringify(snap?.meta || {}));
+}
+async function switchToAccount(account) {
+  settingsReady = false;
+  snapshotSettings(store.me?.username);
+  store.me = account;
+  restoreSettings(account?.username);
+  renderAccount(); renderAllLists(); refreshBalance();
+  try { if (account) await loadProfile(); } finally { settingsReady = true; }
+  renderAllLists();
+}
 function renderSavedAccounts() {
   const names = Object.keys(store.accounts).filter((n) => n !== store.me?.username);
   $("saved-accounts").innerHTML = names.length
@@ -312,11 +355,8 @@ function renderSavedAccounts() {
             <span class="avatar">${esc(n[0].toUpperCase())}</span>@${esc(n)}</button>`).join("")}</div>`
     : "";
   $("saved-accounts").querySelectorAll("[data-switch]").forEach((b) =>
-    b.addEventListener("click", () => {
-      store.me = store.accounts[b.dataset.switch];
-      renderAccount(); refreshBalance(); renderAllLists();
-      loadProfile();
-    }));
+    b.addEventListener("click", () =>
+      switchToAccount(store.accounts[b.dataset.switch])));
 }
 async function refreshBalance() {
   renderAccount();
@@ -373,9 +413,12 @@ $("analytics-copy").addEventListener("click", async (ev) => {
   catch { ev.target.textContent = "Copy failed"; }
   setTimeout(() => { ev.target.textContent = "Copy summary"; }, 2000);
 });
-$("sign-out").addEventListener("click", () => {
-  store.me = null; // saved accounts stay on this browser for switch-back
-  renderAccount(); renderAllLists();
+$("sign-out").addEventListener("click", async () => {
+  await switchToAccount(null); // saved accounts stay for switch-back
+  for (const id of ["onboard-out", "history-list", "analytics-body",
+      "reputation-body", "creator-analytics"])
+    if ($(id)) $(id).innerHTML = "";
+  historyRows = [];
 });
 $("switch-account").addEventListener("click", () => {
   $("onboard").classList.remove("hidden");
@@ -984,7 +1027,14 @@ function renderRecurring() {
       renderRecurring();
     }));
 }
+const inFlight = new Set();
 async function runRecurring(id) {
+  if (inFlight.has("rec:" + id)) return;
+  inFlight.add("rec:" + id);
+  try { return await runRecurringInner(id); }
+  finally { inFlight.delete("rec:" + id); }
+}
+async function runRecurringInner(id) {
   const list = lsGet("starflow-recurring", []);
   const r = list.find((x) => x.id === id);
   if (!r) return;
@@ -1052,7 +1102,7 @@ function renderPayrollPreview() {
   el.textContent = `${entries.length} ${entries.length === 1 ? "person" : "people"}` +
     (totals ? ` · ${totals} total` : "") + err +
     (perr && !err ? ` · ${perr}` : "") +
-    (dupes.length ? ` · ⚠ ${dupes.map((d) => "@" + d).join(", ")} appears more than once — they will be paid each time` : "");
+    (dupes.length ? ` · ⚠ ${dupes.map((d) => "@" + d).join(", ")} appears more than once — remove the duplicate before running` : "");
   el.classList.toggle("bad", !!(err || perr));
 }
 $("payroll-list").addEventListener("input", renderPayrollPreview);
@@ -1092,8 +1142,13 @@ async function runPayroll(entries) {
       link: b.link || null, converted: !!b.converted })),
   };
   const batches = lsGet("starflow-payroll-batches", []);
-  batches.unshift(batch);
+  batches.unshift({ ...batch, entries: batch.entries
+    .map((e) => ({ ...e, link: null })) });
   lsSet("starflow-payroll-batches", batches.slice(0, 30));
+  // Claim links (secrets) stay in this browser only, never synced.
+  const links = lsGet("starflow-payroll-links", {});
+  for (const e of batch.entries) if (e.link) links[batch.id + ":" + e.name] = e.link;
+  localStorage.setItem("starflow-payroll-links", JSON.stringify(links));
   return batch;
 }
 function payrollSummaryHtml(batch) {
@@ -1143,7 +1198,9 @@ function slipText(batch, e) {
     `Batch    : ${batch.id}`,
     `Tx       : ${batch.hash}`,
     `Explorer : ${explorerTx(batch.hash)}`,
-    e.link ? `Claim    : ${e.link}` : "Delivery : direct to registered account",
+    (e.link || lsGet("starflow-payroll-links", {})[batch.id + ":" + e.name])
+      ? `Claim    : ${e.link || lsGet("starflow-payroll-links", {})[batch.id + ":" + e.name]}`
+      : "Delivery : direct to registered account",
   ].join("\n");
 }
 function renderPayrollExtras() {
@@ -1196,6 +1253,12 @@ function renderPayrollExtras() {
     : `<div class="empty">No batches yet.</div>`;
 }
 async function runPayrollSchedule(id) {
+  if (inFlight.has("psched:" + id)) return;
+  inFlight.add("psched:" + id);
+  try { return await runPayrollScheduleInner(id); }
+  finally { inFlight.delete("psched:" + id); }
+}
+async function runPayrollScheduleInner(id) {
   const scheds = lsGet("starflow-payroll-schedules", []);
   const s = scheds.find((x) => x.id === id);
   if (!s) return;
@@ -1516,6 +1579,12 @@ async function paySubscriptionPeriod(s) {
   return res.hash;
 }
 async function renewSub(id) {
+  if (inFlight.has("sub:" + id)) return;
+  inFlight.add("sub:" + id);
+  try { return await renewSubInner(id); }
+  finally { inFlight.delete("sub:" + id); }
+}
+async function renewSubInner(id) {
   const subs = lsGet("starflow-subscriptions", []);
   const s = subs.find((x) => x.id === id);
   if (!s) return;
@@ -2160,7 +2229,7 @@ function schedStatus(msg) {
   if (el) el.textContent = "Scheduler: " + msg;
 }
 async function schedulerTick(reason = "tick") {
-  if (schedBusy || !store.me) return;
+  if (schedBusy || !store.me || !settingsReady) return;
   schedBusy = true;
   try {
     await runDueRecurring(false);

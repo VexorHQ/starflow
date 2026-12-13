@@ -249,6 +249,16 @@ with sync_playwright() as pw:
     step("scheduled payroll run", re.sub(r"\s+", " ", txt.strip())[:160])
     assert "FLOW" in page.text_content("#payroll-batch-list")
     step("payroll batch history", page.text_content("#payroll-batch-list").strip()[:120])
+    # P0: claim secrets must never enter the synced batches payload.
+    leak = page.evaluate("""() => {
+      const batches = localStorage.getItem('starflow-payroll-batches') || '';
+      const links = localStorage.getItem('starflow-payroll-links') || '';
+      return { batchesHasSecret: batches.includes('#claim='),
+               linksLocal: links.includes('#claim=') };
+    }""")
+    assert not leak["batchesHasSecret"], leak
+    assert leak["linksLocal"], leak
+    step("payroll claim secrets local-only, never synced", str(leak))
 
     # 12. Carol claims her payroll link (becomes the arbiter).
     ctx3 = browser.new_context(viewport={"width": 1280, "height": 900})
