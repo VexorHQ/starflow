@@ -93,7 +93,11 @@ with sync_playwright() as pw:
     bob_page.wait_for_selector("#claim-panel", state="visible")
     assert bob_page.input_value("#claim-username") == bob
     bob_page.click("#claim-btn")
-    txt = wait_text(bob_page, "#claim-out", "Claimed 25.00 XLM")
+    try:
+        txt = wait_text(bob_page, "#claim-out", "Claimed 25.00 XLM")
+    except Exception:
+        print("claim-out at timeout:", bob_page.text_content("#claim-out"), flush=True)
+        raise
     step("claim redeemed", txt.strip()[:140])
     wait_text(bob_page, "#balance", "25")
     shot(bob_page, "claim")
@@ -327,7 +331,11 @@ with sync_playwright() as pw:
     fresh.fill("#pay-amount", "3")
     fresh.select_option("#pay-expiry", "60")
     fresh.click("#pay-send")
-    wait_text(fresh, "#pay-out", "claim link", timeout=90_000)
+    try:
+        wait_text(fresh, "#pay-out", "claim link", timeout=90_000)
+    except Exception:
+        print("pay-out at timeout:", fresh.text_content("#pay-out"), flush=True)
+        raise
     wait_text(fresh, "#sent-claims", erin, timeout=30_000)
     step("expiring claim link sent + tracked", erin)
 
@@ -401,6 +409,49 @@ with sync_playwright() as pw:
     step("mobile 390px bottom nav", f"overflow={overflow}px")
     mob.screenshot(path="screenshot-mobile.png", full_page=True)
     step("screenshot-mobile.png")
+
+    # 23. Collapsible nav: desktop icon rail + mobile hide/show, persisted.
+    page.click("nav.tabs button[data-panel='home']")
+    page.screenshot(path="screenshot-nav-expanded.png")
+    page.bring_to_front()
+    page.click("#nav-toggle")
+    page.wait_for_function(
+        "() => document.querySelector('.sidebar')"
+        ".getBoundingClientRect().width < 120", timeout=15_000)
+    assert page.evaluate("() => document.body.classList.contains('nav-collapsed')")
+    rail_w = page.evaluate(
+        "() => document.querySelector('.sidebar').getBoundingClientRect().width")
+    assert rail_w < 120, f"sidebar did not collapse: {rail_w}px"
+    page.reload(wait_until="networkidle")
+    assert page.evaluate("() => document.body.classList.contains('nav-collapsed')"), \
+        "collapsed state not persisted"
+    page.screenshot(path="screenshot-nav-collapsed.png")
+    step("desktop nav collapse persisted", f"rail={rail_w:.0f}px")
+    page.click("#nav-toggle")
+    page.wait_for_function(
+        "() => !document.body.classList.contains('nav-collapsed')",
+        timeout=15_000)
+    step("desktop nav expand")
+    mob.bring_to_front()
+    mob.click("#nav-toggle-mobile")
+    mob.wait_for_function(
+        "() => document.body.classList.contains('nav-hidden')", timeout=15_000)
+    mob.wait_for_function(
+        "() => document.querySelector('nav.tabs')"
+        ".getBoundingClientRect().top >= 844", timeout=15_000)
+    nav_top = mob.evaluate(
+        "() => document.querySelector('nav.tabs').getBoundingClientRect().top")
+    assert nav_top >= 844, f"mobile nav still visible: top={nav_top}"
+    mob.screenshot(path="screenshot-mobile-nav-hidden.png")
+    step("mobile nav hidden", f"top={nav_top:.0f}")
+    mob.click("#nav-toggle-mobile")
+    mob.wait_for_function(
+        "() => !document.body.classList.contains('nav-hidden')", timeout=15_000)
+    mob.wait_for_function(
+        "() => document.querySelector('nav.tabs')"
+        ".getBoundingClientRect().top < 844", timeout=15_000)
+    mob.screenshot(path="screenshot-mobile-nav-shown.png")
+    step("mobile nav shown again")
 
     browser.close()
 

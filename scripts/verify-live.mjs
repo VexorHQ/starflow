@@ -4,7 +4,7 @@
 import * as S from "@stellar/stellar-sdk";
 const horizon = new S.Horizon.Server("https://horizon-testnet.stellar.org");
 const rpc = new S.rpc.Server("https://soroban-testnet.stellar.org");
-const REGISTRY = "CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF";
+const REGISTRY = "CCZS7EJJLSSQ4TBE4JN7NE2BBKJXGS7Q2HV3WBGCUOPBLPLZP4U6FRK2";
 const FLOW = new S.Asset("FLOW", "GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3");
 const suffix = Date.now().toString(16).slice(-5);
 async function onboard(kp) {

@@ -87,6 +87,8 @@ const contractId = scValToNative(create.result.returnValue);
 console.log("Contract ID:", contractId);
 
 const deployment = {
+  ...(existsSync("deployment.json")
+    ? JSON.parse(readFileSync("deployment.json", "utf8")) : {}),
   network: "testnet",
   contractId,
   deployer: deployer.publicKey(),

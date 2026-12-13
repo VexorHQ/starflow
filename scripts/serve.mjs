@@ -118,7 +118,7 @@ createServer(async (req, res) => {
     if (path === "/rpc" && req.method === "POST") {
       const upstream = await fetch("https://soroban-testnet.stellar.org", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify(await body(req)),
+        body: JSON.stringify(await body(req)), signal: AbortSignal.timeout(60000),
       });
       res.writeHead(upstream.status, { "content-type": "application/json" });
       return res.end(await upstream.text());
@@ -126,7 +126,7 @@ createServer(async (req, res) => {
     if (path.startsWith("/horizon/")) {
       const target = "https://horizon-testnet.stellar.org" +
         req.url.slice("/horizon".length);
-      const init = { method: req.method, headers: {} };
+      const init = { method: req.method, headers: {}, signal: AbortSignal.timeout(60000) };
       if (req.method === "POST") {
         const chunks = [];
         for await (const c of req) chunks.push(c);

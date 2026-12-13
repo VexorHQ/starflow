@@ -168,3 +168,25 @@ const syncSettings=()=>{const w=document.getElementById("who")?.textContent;
  if(ss&&sc&&!ss.dataset.done){ss.textContent=sc+" — "+ss.textContent;ss.dataset.done=1;}};
 document.querySelector('nav.tabs button[data-panel="settings"]')
  ?.addEventListener("click",syncSettings);
+
+// Collapsible navigation: desktop sidebar shrinks to an icon rail,
+// mobile bottom-nav slides away. Each state persists separately.
+const navMq=matchMedia("(max-width:860px)");
+const navKey=()=>navMq.matches?"starflow-nav-hidden":"starflow-nav-collapsed";
+const applyNav=()=>{
+ const off=localStorage.getItem(navKey())==="1";
+ document.body.classList.toggle("nav-collapsed",off&&!navMq.matches);
+ document.body.classList.toggle("nav-hidden",off&&navMq.matches);
+ const d=document.getElementById("nav-toggle"),m=document.getElementById("nav-toggle-mobile");
+ if(d){d.setAttribute("aria-expanded",String(!off));d.textContent=off?"›":"‹";
+  d.setAttribute("aria-label",off?"Expand navigation":"Collapse navigation");
+  d.title=off?"Expand navigation":"Collapse navigation";}
+ if(m){m.setAttribute("aria-expanded",String(!off));
+  m.textContent=off?"⌃ Show menu":"⌄ Hide menu";
+  m.setAttribute("aria-label",off?"Show navigation":"Hide navigation");}};
+const toggleNav=()=>{const k=navKey();
+ localStorage.setItem(k,localStorage.getItem(k)==="1"?"0":"1");applyNav();};
+document.getElementById("nav-toggle")?.addEventListener("click",toggleNav);
+document.getElementById("nav-toggle-mobile")?.addEventListener("click",toggleNav);
+navMq.addEventListener?.("change",applyNav);
+applyNav();

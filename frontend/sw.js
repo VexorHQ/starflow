@@ -3,9 +3,9 @@
 // it cannot sign transactions (keys never leave the page), so it
 // nudges the user and any open tab runs the due payments. Honest
 // boundary, stated in the UI copy too.
-const CACHE = "starflow-shell-v9";
+const CACHE = "starflow-shell-v11";
 const SHELL = ["./", "index.html", "styles.css", "js/app.js",
-  "js/alive.js", "js/config.js", "js/util.js", "js/passkey.js",
+  "logo.svg", "js/alive.js", "js/config.js", "js/util.js", "js/passkey.js",
   "vendor/stellar-sdk.min.js", "vendor/qrcode.js",
   "manifest.webmanifest"];
 

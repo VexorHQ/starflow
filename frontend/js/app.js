@@ -6,8 +6,8 @@ const StellarSdk = window.StellarSdk;
 
 // Same-origin proxy (see scripts/serve.mjs); production can point these
 // at Horizon / Soroban RPC directly.
-const horizon = new StellarSdk.Horizon.Server(HORIZON, { allowHttp: location.protocol === "http:" });
-const rpcServer = new StellarSdk.rpc.Server(RPC_URL, { allowHttp: location.protocol === "http:" });
+const horizon = new StellarSdk.Horizon.Server(HORIZON, { allowHttp: location.protocol === "http:", timeout: 30000 });
+const rpcServer = new StellarSdk.rpc.Server(RPC_URL, { allowHttp: location.protocol === "http:", timeout: 30000 });
 // Settings that live on-chain in the Starflow profile contract.
 // localStorage is only a cache; every write below is mirrored to the
 // contract (debounced, owner-authorized) and reloaded from it on sign-in,
@@ -396,7 +396,10 @@ async function submitHorizon(tx) {
     const res = await horizon.submitTransaction(tx);
     return res.hash;
   } catch (e) {
-    if (!/504|502|timeout|gateway/i.test(e.message || "")) throw e;
+    // A 400 with no result_codes means the proxy/upstream gave up, not
+    // that the ledger rejected us — the tx may still have landed.
+    const codes = e.response?.data?.extras?.result_codes;
+    if (codes || !/400|504|502|timeout|gateway|abort/i.test(e.message || "")) throw e;
     const hash = tx.hash().toString("hex");
     for (let i = 0; i < 6; i++) {
       await new Promise((r) => setTimeout(r, 3000));
@@ -417,7 +420,7 @@ async function submitFeeBumped(tx) {
   try {
     const r = await fetch("/api/feebump", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ xdr: tx.toXDR() }),
+      body: JSON.stringify({ xdr: tx.toXDR() }), signal: AbortSignal.timeout(45000),
     });
     const data = await r.json();
     if (!r.ok) { if (r.status === 404) throw new Error("network: no sponsor service"); throw new Error(data.error || "fee-bump failed"); }

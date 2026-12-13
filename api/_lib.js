@@ -2,9 +2,9 @@ import * as S from "@stellar/stellar-sdk";
 export const horizon = new S.Horizon.Server("https://horizon-testnet.stellar.org");
 export const sponsor = process.env.SPONSOR_SECRET ? S.Keypair.fromSecret(process.env.SPONSOR_SECRET) : null;
 export const CONFIG = {
-  escrowContract: "CDHTM6JHKHK5OIXFBANMTWQASYX5IBB2C4VPH3TMARJTIBWVODUQ446K",
-  escrowV2Contract: "CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU",
-  registryContract: "CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF",
+  escrowContract: "CALNRBNJJBC7BLJMN2NOBXZ6HLVC65E55DYRJP3QHBKUJSP6QDB7SN4T",
+  escrowV2Contract: "CCJODIBNMBAOMNKV6KMG2FZBQ3KLYFKV2WGMMRA4DHATYVBSVEKQPP27",
+  registryContract: "CCZS7EJJLSSQ4TBE4JN7NE2BBKJXGS7Q2HV3WBGCUOPBLPLZP4U6FRK2",
   profileContract: "CC2IIKDS7POOTVBIUKQNQNNK3ER2NKWR4Z4B4RMY2V5I2OUS67URYTG2",
 };
 import asset from "../asset.json" with { type: "json" };

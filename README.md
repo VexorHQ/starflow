@@ -161,9 +161,9 @@ PYTHONNOUSERSITE=0 python3 scripts/e2e-browser.py   # clicks the real dashboard
 Deployment details (contract IDs, transaction hashes) land in `deployment.json` and
 `asset.json`. Current testnet contracts:
 
-- Escrow: `CDHTM6JHKHK5OIXFBANMTWQASYX5IBB2C4VPH3TMARJTIBWVODUQ446K`
-- Escrow v2 (milestones + dispute + arbiter): `CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU`
-- Registry: `CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF`
+- Escrow: `CALNRBNJJBC7BLJMN2NOBXZ6HLVC65E55DYRJP3QHBKUJSP6QDB7SN4T`
+- Escrow v2 (milestones + dispute + arbiter): `CCJODIBNMBAOMNKV6KMG2FZBQ3KLYFKV2WGMMRA4DHATYVBSVEKQPP27`
+- Registry: `CCZS7EJJLSSQ4TBE4JN7NE2BBKJXGS7Q2HV3WBGCUOPBLPLZP4U6FRK2`
 - Profile (on-chain settings): `CC2IIKDS7POOTVBIUKQNQNNK3ER2NKWR4Z4B4RMY2V5I2OUS67URYTG2`
 - Sponsor / FLOW issuer: `GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3`
 
@@ -233,3 +233,20 @@ overscroll), address truncates on one line, styled file-input button, compact
 2-column account actions on mobile, QR caption no longer clipped, balance
 stays right-aligned beside the account actions. E2E covers the receive link
 and the open-amount landing.
+
+## Contract redeploy + collapsible nav
+
+Escrow, escrow-v2 and registry redeployed to testnet with the bug-fix
+guards live: registry rejects non-lowercase usernames, escrow rejects
+beneficiary = depositor, escrow-v2 requires a third-party arbiter
+(verified by simulation against the live contracts,
+`node scripts/verify-contract-guards.mjs`). Profile contract unchanged,
+so on-chain settings survive; usernames/escrows start fresh on the new
+contracts. Navigation now collapses: desktop sidebar shrinks to an icon
+rail, mobile bottom-nav hides/shows from a floating pill — both animate
+and persist per device.
+
+Compact + mobile app shell: denser spacing/typography/cards with every
+feature kept; on mobile a sticky top bar, native-feel bottom tab bar
+(all 9 modules, safe-area aware), page transitions, large touch
+targets, and PWA standalone metadata (`viewport-fit=cover`).
