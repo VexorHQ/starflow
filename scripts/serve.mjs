@@ -77,6 +77,26 @@ async function onboard({ publicKey, seedXlm = 0 }) {
   return { xdr: tx.toXDR(), sponsor: sponsor.publicKey(), seedXlm: seed };
 }
 
+// Horizon through a flaky proxy can 504 even when the tx landed.
+// Poll the fee-bump hash before declaring failure; resubmit once
+// only when it truly never arrived (same tx, so no double-pay:
+// the ledger rejects a duplicate sequence).
+async function submitWithPoll(tx) {
+  try {
+    return (await horizon.submitTransaction(tx)).hash;
+  } catch (e) {
+    const codes = e.response?.data?.extras?.result_codes;
+    if (codes || !/400|502|504|timeout|gateway|abort/i.test(e.message || "")) throw e;
+    const hash = tx.hash().toString("hex");
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try { await horizon.transactions().transaction(hash).call(); return hash; }
+      catch { /* not landed yet */ }
+    }
+    return (await horizon.submitTransaction(tx)).hash;
+  }
+}
+
 // Wrap a user-signed inner transaction in a sponsor fee-bump and submit.
 // The inner transaction may come from an account holding 0 XLM.
 async function feebump({ xdr }) {
@@ -87,8 +107,7 @@ async function feebump({ xdr }) {
   const bump = S.TransactionBuilder.buildFeeBumpTransaction(
     sponsor, String(Number(inner.fee) + 1000000), inner, S.Networks.TESTNET);
   bump.sign(sponsor);
-  const res = await horizon.submitTransaction(bump);
-  return { hash: res.hash, feePayer: sponsor.publicKey() };
+  return { hash: await submitWithPoll(bump), feePayer: sponsor.publicKey() };
 }
 
 createServer(async (req, res) => {

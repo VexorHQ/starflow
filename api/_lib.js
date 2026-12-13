@@ -24,3 +24,17 @@ export function fail(res, e) {
   res.status(400).json({ error: codes ? JSON.stringify(codes) : e.message });
 }
 export { S };
+export async function submitWithPoll(tx) {
+  try { return (await horizon.submitTransaction(tx)).hash; }
+  catch (e) {
+    const codes = e.response?.data?.extras?.result_codes;
+    if (codes || !/400|502|504|timeout|gateway|abort/i.test(e.message || "")) throw e;
+    const hash = tx.hash().toString("hex");
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try { await horizon.transactions().transaction(hash).call(); return hash; }
+      catch { /* not landed yet */ }
+    }
+    return (await horizon.submitTransaction(tx)).hash;
+  }
+}

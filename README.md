@@ -383,3 +383,39 @@ Skill → Perubahan: frontend-design/motion-design → ambient life that
 answers the eye without shouting; ui-ux-pro-max → one inbox at the
 decision point instead of nine panels to patrol; systematic-debugging →
 gradient seam and fake zero bars root-caused, not papered over.
+
+## Round 15
+
+JarvisAI design advice applied: ivory `#FFF8EE` + espresso ink with
+fresh lime (money in) and coral (needs attention) accents used
+sparingly over the creamy identity; varied card composition (proof
+and settings cards are no longer clones); thumb-reach Receive / Pay /
+Request actions inside the hero; a personal time-of-day greeting;
+swipe-from-edge to open the drawer and drag it left to close, finger
+tracking with snap; a cumulative-net sparkline in Analytics from the
+same Horizon data as the cashflow chart; more breathing room around
+sections and numbers.
+
+**Legacy vault** (from JarvisAI's inheritance idea, the realistic one
+of the three): lock XLM for a registered heir in a claimable balance
+whose predicates are the contest window — the heir may claim only
+after the unlock date, the owner may cancel unconditionally until
+the heir does. Enforced by Stellar time predicates, no secret link.
+E2E locks a 30-second demo legacy, proves the heir cannot claim
+before unlock, then claims after. The mini-court and
+minimum-outcome ideas were not built: dispute already has an
+arbiter, and exact-amount path payments already guarantee the
+received amount.
+
+Bug found by the E2E itself: the sponsor fee-bump endpoint returned
+Horizon 504s as hard failures twice in a row. Both the local server
+and the Vercel function now poll the fee-bump hash on gateway errors
+and resubmit the same transaction once only if it never landed.
+
+Skill → Perubahan: frontend-design/ui-ux-pro-max → fresh accents
+with semantic jobs, varied cards, thumb actions, greeting;
+motion-design → swipe drawer with finger tracking; a11y →
+reduced-motion still respected, tap targets stay ≥56px;
+systematic-debugging → balance-block placement after thumb actions
+became the hero's last child, sponsor 504 root-caused to missing
+hash polling.

@@ -371,6 +371,8 @@ with sync_playwright() as pw:
     step("analytics", re.sub(r"\s+", " ", txt.strip())[:200])
     assert page.locator("#analytics-body .cf-day").count() == 14, "cashflow 14 days"
     step("analytics 14-day cashflow chart", "14 buckets")
+    assert page.locator("#analytics-body .sparkline polyline").count() == 1
+    step("analytics cumulative-net sparkline")
     shot(page, "analytics")
     # Split a bill: exact shares + personal pay links, no tx needed.
     nav_click(page, "pay")
@@ -397,7 +399,44 @@ with sync_playwright() as pw:
     page.wait_for_selector("#panel-pay.active", timeout=10_000)
     step("attention inbox expired claim -> Pay", txt.strip()[:140])
     nav_click(page, "home")
+    # Round 15: personal greeting + thumb-reach money actions.
+    greet = page.text_content("#home-greeting")
+    assert alice in greet, greet
+    assert page.locator(".thumb-actions .thumb-btn:visible").count() == 3
+    step("home greeting + thumb actions", greet.strip())
+    page.click(".thumb-btn[data-jump='pay']:not([data-focus])")
+    page.wait_for_selector("#panel-pay.active", timeout=10_000)
+    step("thumb Pay someone -> Pay panel")
+    nav_click(page, "home")
     shot(page, "home")
+    # Legacy vault: alice locks 2 XLM for bob, unlock in 30s (demo);
+    # bob cannot see it claimable before unlock, claims after.
+    nav_click(page, "pay")
+    page.fill("#legacy-to", bob)
+    page.fill("#legacy-amount", "2")
+    page.select_option("#legacy-unlock", "30")
+    page.click("#legacy-create")
+    txt = wait_text(page, "#legacy-out", "Legacy locked", timeout=120_000)
+    assert bob in txt, txt
+    wait_text(page, "#legacy-list", "Contest window", timeout=30_000)
+    step("legacy vault locked with contest window", txt.strip()[:140])
+    nav_click(bob_page, "pay")
+    bob_page.click("#legacy-check")
+    wait_text(bob_page, "#legacy-incoming", "No unlocked legacy",
+              timeout=60_000)
+    step("legacy not claimable before unlock")
+    for _ in range(12):
+        bob_page.wait_for_timeout(5000)
+        bob_page.click("#legacy-check")
+        bob_page.wait_for_timeout(2500)
+        if bob_page.locator("[data-legacy-claim]").count():
+            break
+    assert bob_page.locator("[data-legacy-claim]").count() == 1, \
+        bob_page.text_content("#legacy-incoming")
+    bob_page.click("[data-legacy-claim]")
+    txt = wait_text(bob_page, "#legacy-out", "Legacy claimed",
+                    timeout=120_000)
+    step("heir claimed legacy after unlock", txt.strip()[:120])
 
     # 17. Dave claims his FLOW payroll link (sponsored trustline + claim).
     ctx4 = browser.new_context(viewport={"width": 1280, "height": 900})
@@ -562,6 +601,24 @@ with sync_playwright() as pw:
     assert mob.is_visible("#panel-payroll")
     assert not mob.evaluate("() => document.getElementById('main').inert")
     step("mobile drawer pick closes it", f"overflow={overflow}px")
+    # Round 15 swipe drawer: drag from the left edge opens it,
+    # dragging the drawer left closes it (synthetic pointer events).
+    mob.evaluate("""() => { const fire=(t,x,y)=>document.dispatchEvent(
+      new PointerEvent(t,{clientX:x,clientY:y,pointerType:'touch',
+        bubbles:true}));
+      fire('pointerdown',6,400); fire('pointermove',60,402);
+      fire('pointermove',150,404); fire('pointerup',150,404); }""")
+    mob.wait_for_function(
+        "() => document.body.classList.contains('nav-open')", timeout=10_000)
+    step("mobile swipe from edge opens drawer")
+    mob.evaluate("""() => { const d=document.querySelector('.sidebar');
+      const fire=(t,x,y)=>d.dispatchEvent(new PointerEvent(t,
+        {clientX:x,clientY:y,pointerType:'touch',bubbles:true}));
+      fire('pointerdown',200,400); fire('pointermove',120,402);
+      fire('pointermove',40,404); fire('pointerup',40,404); }""")
+    mob.wait_for_function(
+        "() => !document.body.classList.contains('nav-open')", timeout=10_000)
+    step("mobile swipe drawer left closes it")
     mob.screenshot(path="screenshot-mobile.png", full_page=True)
     step("screenshot-mobile.png")
     # Every page at 390x844: no horizontal overflow, topbar clear.

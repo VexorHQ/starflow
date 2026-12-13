@@ -868,6 +868,130 @@ async function reclaimClaim(id) {
   } catch (e) { out(outId, errText(e), false); }
 }
 
+
+// ---- Legacy vault: inheritance with a contest window ----
+// A claimable balance with two predicates: the heir may claim only
+// after the unlock time (not-before), the owner may cancel (claim
+// back) unconditionally until the heir does. The contest window is
+// enforced by the ledger, not by Starflow. Heir must be registered,
+// so no secret ever changes hands. Records stay in this browser.
+function predicateClaimableNow(pred, nowSec = Math.floor(Date.now() / 1000)) {
+  if (!pred || pred.unconditional) return true;
+  if (pred.abs_before) {
+    const t = Number(pred.abs_before) || Date.parse(pred.abs_before) / 1000;
+    return nowSec < t;
+  }
+  if (pred.abs_before_epoch) return nowSec < Number(pred.abs_before_epoch);
+  if (pred.rel_before) return true;
+  if (pred.not) return !predicateClaimableNow(pred.not, nowSec);
+  if (pred.and) return pred.and.every((x) => predicateClaimableNow(x, nowSec));
+  if (pred.or) return pred.or.some((x) => predicateClaimableNow(x, nowSec));
+  return true;
+}
+function renderLegacies() {
+  const el = $("legacy-list"); if (!el) return;
+  const list = lsGet("starflow-legacies", []);
+  el.innerHTML = list.length ? list.map((l) => {
+    const open = Date.now() >= l.unlockAt;
+    return `<div class="card"><h4>${fmt(l.amount)} XLM legacy for @${esc(l.to)}</h4>
+      <p>${open ? "Unlocked — your heir can claim it now; you can still cancel until they do."
+        : "Contest window open until " + fmtDate(l.unlockAt) + " — cancel any time before your heir claims."}</p>
+      <button class="btn small ghost" type="button" data-legacy-cancel="${esc(l.id)}">Cancel &amp; take it back</button>
+      <div class="out" id="legacy-out-${esc(l.id)}"></div></div>`;
+  }).join("")
+    : `<div class="empty">No legacy vaults yet. Lock one above and it shows here with its contest window.</div>`;
+  el.querySelectorAll("[data-legacy-cancel]").forEach((b) =>
+    b.addEventListener("click", () => cancelLegacy(b.dataset.legacyCancel)));
+}
+async function findLegacyBalance(heirsAddr) {
+  const page = await horizon.claimableBalances()
+    .claimant(myKeypair().publicKey()).limit(50).call();
+  return page.records.find((r) =>
+    r.sponsor === myKeypair().publicKey() &&
+    r.claimants.some((c) => c.destination === heirsAddr));
+}
+async function cancelLegacy(id) {
+  const l = lsGet("starflow-legacies", []).find((x) => x.id === id);
+  if (!l) return;
+  try {
+    const bal = await findLegacyBalance(l.heir);
+    if (!bal) throw new Error("Nothing to cancel — already claimed or cancelled.");
+    const res = await buildAndSubmit([
+      StellarSdk.Operation.claimClaimableBalance({ balanceId: bal.id })]);
+    lsSet("starflow-legacies",
+      lsGet("starflow-legacies", []).filter((x) => x.id !== id));
+    out("legacy-out", `Legacy cancelled, ${fmt(l.amount)} XLM is back with you. ` +
+      `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
+    renderLegacies(); await refreshBalance();
+  } catch (e) { out("legacy-out-" + id, errText(e), false); }
+}
+$("legacy-create")?.addEventListener("click", async (ev) => {
+  const to = $("legacy-to").value.trim().toLowerCase();
+  const amount = $("legacy-amount").value;
+  const secs = Number($("legacy-unlock").value || 0);
+  if (!validUsername(to)) return out("legacy-out", "Usernames are 3–20 letters, numbers or underscores.", false);
+  if (isSelf(to)) return out("legacy-out", "Your heir cannot be yourself.", false);
+  if (!validAmount(amount)) return out("legacy-out", "Enter a valid amount (max 7 decimals).", false);
+  ev.target.disabled = true;
+  try {
+    const heir = await resolveUsername(to);
+    if (!heir) return out("legacy-out",
+      `@${to} has no Starflow account yet — a legacy needs a registered heir, so no secret link changes hands. Pay them a claim link first to get them set up.`, false);
+    const unlockSec = Math.floor(Date.now() / 1000) + secs;
+    const op = StellarSdk.Operation.createClaimableBalance({
+      asset: StellarSdk.Asset.native(), amount: String(amount),
+      claimants: [
+        new StellarSdk.Claimant(heir, StellarSdk.Claimant.predicateNot(
+          StellarSdk.Claimant.predicateBeforeAbsoluteTime(String(unlockSec)))),
+        new StellarSdk.Claimant(myKeypair().publicKey(),
+          StellarSdk.Claimant.predicateUnconditional()),
+      ],
+    });
+    const res = await buildAndSubmit([op], myKeypair(), "Starflow legacy");
+    const list = lsGet("starflow-legacies", []);
+    list.unshift({ id: Date.now() + "-" + to, to, heir,
+      amount: String(amount), unlockAt: unlockSec * 1000, hash: res.hash });
+    lsSet("starflow-legacies", list.slice(0, 24));
+    out("legacy-out", `Legacy locked: ${fmt(amount)} XLM for @${to}, claimable after ` +
+      `${fmtDate(unlockSec * 1000)}. Until they claim, you can cancel it below. ` +
+      `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
+    renderLegacies(); await refreshBalance();
+  } catch (e) { out("legacy-out", errText(e), false); }
+  finally { ev.target.disabled = false; }
+});
+$("legacy-check")?.addEventListener("click", async (ev) => {
+  if (!store.me) return out("legacy-out", "Create your account first.", false);
+  ev.target.disabled = true;
+  try {
+    const page = await horizon.claimableBalances()
+      .claimant(myKeypair().publicKey()).limit(50).call();
+    const mine = page.records.filter((r) => {
+      if (r.sponsor === myKeypair().publicKey()) return false;
+      const c = (r.claimants || []).find((x) => x.destination === myKeypair().publicKey());
+      return c && predicateClaimableNow(c.predicate);
+    });
+    const el = $("legacy-incoming");
+    el.innerHTML = mine.length ? mine.map((r) => {
+      const code = r.asset === "native" ? "XLM" : r.asset.split(":")[0];
+      return `<div class="card"><h4>${fmt(r.amount)} ${esc(code)} left for you</h4>
+        <p>Unlocked and claimable now. The sender can still cancel until you claim.</p>
+        <button class="btn small" type="button" data-legacy-claim="${esc(r.id)}">Claim my legacy</button></div>`;
+    }).join("")
+      : `<div class="empty">No unlocked legacy is waiting for you right now.</div>`;
+    el.querySelectorAll("[data-legacy-claim]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        try {
+          const res = await buildAndSubmit([
+            StellarSdk.Operation.claimClaimableBalance({ balanceId: b.dataset.legacyClaim })]);
+          out("legacy-out", `Legacy claimed. <a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
+          el.innerHTML = ""; await refreshBalance();
+        } catch (e) { out("legacy-out", errText(e), false); b.disabled = false; }
+      }));
+  } catch (e) { out("legacy-out", errText(e), false); }
+  finally { ev.target.disabled = false; }
+});
+
 $("pay-send").addEventListener("click", async (ev) => {
   const to = $("pay-to").value.trim().toLowerCase();
   const amount = $("pay-amount").value;
@@ -1949,7 +2073,17 @@ $("analytics-load").addEventListener("click", async () => {
         <div class="stat"><div class="v">−${fmt(outFlow)}</div><div class="k">FLOW out</div></div>
         <div class="stat"><div class="v">+${fmt(inUsdc)}</div><div class="k">USDC in</div></div>
         <div class="stat"><div class="v">−${fmt(outUsdc)}</div><div class="k">USDC out</div></div>
-        <div class="stat net"><div class="v">${inXlm - outXlm >= 0 ? "+" : "−"}${fmt(Math.abs(inXlm - outXlm))}</div><div class="k">net XLM (latest 50)</div></div>
+        <div class="stat net"><div class="v">${inXlm - outXlm >= 0 ? "+" : "−"}${fmt(Math.abs(inXlm - outXlm))}</div><div class="k">net XLM (latest 50)</div>${(() => {
+          // Mini sparkline: cumulative daily net over the same 14 days
+          // as the cashflow chart below — real Horizon data, no filler.
+          const days = cashflowByDay(flowRows);
+          let run = 0; const pts = days.map((d) => (run += d.in - d.out));
+          const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts);
+          const span = hi - lo || 1;
+          const line = pts.map((v, i) =>
+            `${(i / (pts.length - 1) * 100).toFixed(1)},${(30 - (v - lo) / span * 26).toFixed(1)}`).join(" ");
+          return `<svg class="sparkline" viewBox="0 0 100 34" preserveAspectRatio="none" role="img" aria-label="Cumulative net XLM over 14 days"><polyline points="${line}"/></svg>`;
+        })()}</div>
       </div>
       <h3 style="margin-top:8px">XLM cashflow, last 14 days</h3>
       <div class="cashflow" role="img" aria-label="Daily XLM in and out for the last 14 days">${(() => {
@@ -2175,6 +2309,7 @@ function renderAllLists() {
   renderPayrollPreview();
   renderContacts();
   renderSentClaims();
+  renderLegacies();
   renderRecurring();
   renderPayrollExtras();
   renderMsList();

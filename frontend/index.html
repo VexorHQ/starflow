@@ -56,7 +56,7 @@
 <main id="main" tabindex="-1">
   <section class="panel active" id="panel-home" role="tabpanel" aria-labelledby="tab-home">
   <div class="page-head">
-    <h1>Send money to a username</h1>
+    <h1 id="home-greeting">Send money to a username</h1>
     <p class="tagline">The person on the other end needs no wallet, no crypto, and no gas — just a link.</p>
   </div>
 
@@ -67,7 +67,6 @@
         <div class="who" id="who">No account yet — pick a username to begin.</div>
         <div class="addr" id="addr"></div>
         <div class="acct-actions" id="acct-actions" style="display:none">
-          <button class="chip-btn primary-chip" id="receive-link" type="button">✦ Receive · my pay link</button>
           <button class="chip-btn" id="add-device" type="button">Add another device</button>
           <button class="chip-btn" id="backup-download" type="button">Download backup</button>
           <button class="chip-btn" id="passkey-create" type="button">Protect with passkey</button>
@@ -78,10 +77,15 @@
         </div>
       </div>
     </div>
-    <div>
+    <div class="bal-block">
       <div class="bal-label">Balance</div>
       <div class="balance"><span id="balance">—</span> <small>XLM</small></div>
       <div class="who" id="other-balances" style="text-align:right"></div>
+    </div>
+    <div class="thumb-actions" role="group" aria-label="Quick money actions">
+      <button class="thumb-btn primary" id="receive-link" type="button"><span aria-hidden="true">✦</span>Receive</button>
+      <button class="thumb-btn" type="button" data-jump="pay"><span aria-hidden="true">➤</span>Pay someone</button>
+      <button class="thumb-btn" type="button" data-jump="pay" data-focus="request-amount"><span aria-hidden="true">↩</span>Request</button>
     </div>
   </div>
 
@@ -225,6 +229,28 @@
     <button class="btn ghost" id="rec-run-due" type="button">Run due payments</button>
     <div class="out" id="rec-out"></div>
     <div class="cards" id="rec-list"></div>
+
+    <h3>Legacy vault — inheritance with a contest window</h3>
+    <p class="sub">Lock XLM for an heir who already has a Starflow username. The money sits in an
+      on-chain claimable balance: your heir can only claim after the unlock date, and until
+      they do, you can cancel and take it back at any moment — that window is the contest
+      period, enforced by Stellar time predicates, not by Starflow. No secret link changes hands.</p>
+    <div class="row3">
+      <div><label for="legacy-to">Heir username</label><input id="legacy-to" placeholder="maya" autocapitalize="none" spellcheck="false"></div>
+      <div><label for="legacy-amount">Amount (XLM)</label><input id="legacy-amount" type="number" min="0.0000001" step="any" inputmode="decimal" value="10"></div>
+      <div><label for="legacy-unlock">Heir can claim after</label>
+        <select id="legacy-unlock">
+          <option value="30">30 seconds (demo)</option>
+          <option value="2592000">30 days</option>
+          <option value="31536000" selected>1 year</option>
+          <option value="157680000">5 years</option>
+        </select></div>
+    </div>
+    <button class="btn secondary" id="legacy-create" type="button">Lock legacy vault</button>
+    <button class="btn ghost" id="legacy-check" type="button">Check legacies left for me</button>
+    <div class="out" id="legacy-out"></div>
+    <div class="cards" id="legacy-list"></div>
+    <div class="cards" id="legacy-incoming"></div>
   </section>
 
   <section class="panel" id="panel-payroll" role="tabpanel" aria-labelledby="tab-payroll">

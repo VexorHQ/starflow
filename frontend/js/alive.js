@@ -165,7 +165,7 @@ document.querySelectorAll("[data-mirror]").forEach(b=>b.addEventListener("click"
  const t=document.getElementById(b.dataset.mirror);
  if(t&&t.offsetParent!==null||t) t?.click();}));
 const syncSettings=()=>{const w=document.getElementById("who")?.textContent;
- const sw=document.getElementById("settings-who"); if(sw&&w) sw.textContent=w;
+ const sw=document.getElementById("settings-who"); if(sw&&w) sw.textContent=w.startsWith("No account")?"No account yet.":w;
  const sc=document.getElementById("scheduler-status")?.textContent;
  const ss=document.getElementById("settings-scheduler");
  if(ss&&sc&&!ss.dataset.done){ss.textContent=sc+" — "+ss.textContent;ss.dataset.done=1;}};
@@ -221,3 +221,81 @@ if (!reduced) {
     bal.classList.remove("tick"); void bal.offsetWidth; bal.classList.add("tick");
   }).observe(bal, { childList: true, characterData: true, subtree: true });
 }
+
+// Round 15 (JarvisAI design advice): personal greeting, thumb-reach
+// money actions on Home, swipe-to-open/close drawer. Decorative /
+// navigation only — never touches money flows.
+const greeting = document.getElementById("home-greeting");
+const whoEl = document.getElementById("who");
+const paintGreeting = () => {
+  if (!greeting) return;
+  const m = whoEl?.textContent.match(/@([a-z0-9_]+)/i);
+  if (!m) { greeting.textContent = "Send money to a username"; return; }
+  const h = new Date().getHours();
+  const part = h < 5 ? "Up late" : h < 12 ? "Good morning"
+    : h < 18 ? "Good afternoon" : "Good evening";
+  greeting.textContent = `${part}, @${m[1]}`;
+};
+if (whoEl) new MutationObserver(paintGreeting)
+  .observe(whoEl, { childList: true, characterData: true, subtree: true });
+paintGreeting();
+document.querySelectorAll("[data-jump]").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.querySelector(`nav.tabs button[data-panel="${b.dataset.jump}"]`)?.click();
+    if (b.dataset.focus) setTimeout(() =>
+      document.getElementById(b.dataset.focus)?.focus({ preventScroll: false }), 350);
+  }));
+
+// Swipe drawer: drag from the left edge to open, drag the drawer (or
+// scrim) left to close. The drawer follows the finger and snaps;
+// a plain tap/click still works because tracking only engages after
+// a mostly-horizontal move past 10px.
+(() => {
+  const drawer = document.getElementById("sidebar");
+  const scrim = document.getElementById("nav-scrim");
+  if (!drawer) return;
+  let drag = null;
+  const width = () => drawer.getBoundingClientRect().width || 302;
+  const paint = (openPx) => {
+    const w = width(), x = Math.max(-w, Math.min(0, openPx - w));
+    drawer.style.transition = "none";
+    drawer.style.transform = `translateX(${x}px)`;
+    drawer.style.visibility = "visible";
+    if (scrim) { scrim.style.transition = "none";
+      scrim.style.opacity = String(1 + x / w); }
+  };
+  const settle = (open) => {
+    drawer.style.transition = ""; drawer.style.transform = "";
+    drawer.style.visibility = "";
+    if (scrim) { scrim.style.transition = ""; scrim.style.opacity = ""; }
+    setNav(open);
+  };
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const open = navOpen();
+    if (!open && e.clientX > 22) return;
+    if (open && !e.target.closest?.("#sidebar,#nav-scrim")) return;
+    drag = { x0: e.clientX, y0: e.clientY, open, active: false, dx: 0 };
+  }, { passive: true });
+  document.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.active) {
+      if (Math.abs(dx) < 10) return;
+      if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      drag.active = true;
+      if (!drag.open) { document.body.classList.add("nav-open");
+        document.documentElement.classList.add("nav-open"); }
+    }
+    drag.dx = dx;
+    paint(drag.open ? width() + dx : dx);
+  }, { passive: true });
+  const end = () => {
+    if (!drag) return;
+    const { open, active, dx } = drag; drag = null;
+    if (!active) return;
+    settle(open ? dx > -70 : dx > 70);
+  };
+  document.addEventListener("pointerup", end, { passive: true });
+  document.addEventListener("pointercancel", end, { passive: true });
+})();

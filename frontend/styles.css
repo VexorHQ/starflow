@@ -1063,3 +1063,104 @@ nav.tabs button[aria-selected="true"] .ico{animation:iconPop .45s cubic-bezier(.
   .balance.tick{animation:none!important}
   .btn:hover,.chip-btn:hover,.card:hover,.stat:hover{transform:none}
 }
+
+/* Round 15 (JarvisAI design advice): ivory #FFF8EE + espresso ink,
+   fresh lime/coral accents used sparingly (money in / needs eyes),
+   varied card composition, thumb-reach actions, swipe drawer,
+   mini sparkline, more breathing room. Creamy stays the identity. */
+:root{--cream:#fbf3e2;--cream-2:#fff8ee;--ink:#2e1f14;--ink-2:#5a4230;
+  --lime:#5c8a1e;--lime-soft:#eef3d8;--coral:#d95f43;--coral-soft:#fbe7df}
+html{background:#f7ecd9}
+body{background:radial-gradient(900px 520px at 85% -10%,#ffe9bd 0,transparent 60%),
+  radial-gradient(800px 600px at -10% 30%,#f9e2cf 0,transparent 55%),
+  radial-gradient(700px 500px at 60% 110%,#f2ecd2 0,transparent 55%),
+  linear-gradient(160deg,#fff8ee,#fbf3e2 55%,#f7ecd9);
+  background-repeat:no-repeat;background-size:100% 100vh,100% 100vh,100% 100vh,100% 100%}
+html[data-theme="dark"]{--lime:#b5d97a;--lime-soft:#39431f;
+  --coral:#f0957f;--coral-soft:#4c2a20}
+/* Fresh accents: in = lime, out/attention = coral, amber stays brand. */
+.cf-in{background:linear-gradient(180deg,#9dbf4e,var(--lime))}
+.cf-key.in{background:var(--lime)}
+.cf-out{background:linear-gradient(180deg,#f09a7d,var(--coral))}
+.cf-key.out{background:var(--coral)}
+.username-status[data-state="good"]{color:var(--lime)}
+.attention{border-color:rgba(217,95,67,.35)}
+.attention h3::before{content:"● ";color:var(--coral);font-size:.8em}
+.attention-item:hover{border-color:rgba(217,95,67,.55)}
+.stat.net{outline-color:rgba(92,138,30,.45)}
+.sparkline{display:block;width:100%;height:34px;margin-top:8px}
+.sparkline polyline{fill:none;stroke:var(--lime);stroke-width:2.4;
+  stroke-linecap:round;stroke-linejoin:round;
+  vector-effect:non-scaling-stroke}
+.bar-fill.teal{background:linear-gradient(90deg,#9dbf4e,var(--lime))}
+/* Varied composition: proof + settings cards are not four clones. */
+.proof{grid-template-columns:1.25fr 1fr}
+.proof .card:nth-child(1){background:linear-gradient(140deg,#fff6df,#fdeecb)}
+.proof .card:nth-child(4){background:linear-gradient(140deg,#f4f6e2,#eef3d8)}
+html[data-theme="dark"] .proof .card:nth-child(1),
+html[data-theme="dark"] .proof .card:nth-child(4){background:var(--milk)}
+.proof .card h4::before{content:"✦ ";color:var(--amber)}
+.proof .card:nth-child(2) h4::before{color:var(--coral)}
+.proof .card:nth-child(3) h4::before{color:var(--lime)}
+#panel-settings .grid{grid-template-columns:repeat(3,1fr)}
+#panel-settings .grid .card:nth-child(1){grid-column:span 2}
+#panel-settings .grid .card:nth-child(6){grid-column:span 2}
+@media (max-width:860px){
+  .proof{grid-template-columns:1fr}
+  #panel-settings .grid{grid-template-columns:1fr}
+  #panel-settings .grid .card{grid-column:auto!important}
+}
+/* Thumb-reach money actions inside the hero (actions, not nav). */
+.thumb-actions{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,1fr);
+  gap:10px;margin-top:6px;position:relative;z-index:1}
+.account.hero:not(.signed-in) .thumb-actions{display:none}
+.thumb-btn{display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:56px;border-radius:18px;border:1.5px solid var(--line-2);
+  background:var(--ivory);color:var(--ink);font:inherit;font-weight:750;
+  cursor:pointer;box-shadow:0 8px 20px rgba(146,104,52,.10),
+  inset 0 1px 0 rgba(255,255,255,.9);
+  transition:transform .16s ease,box-shadow .2s ease,border-color .2s}
+.thumb-btn span{color:var(--amber);font-size:1.05rem}
+.thumb-btn:hover{transform:translateY(-2px);border-color:rgba(201,122,18,.6);
+  box-shadow:var(--shadow-lift)}
+.thumb-btn:active{transform:scale(.96)}
+.thumb-btn.primary{background:linear-gradient(125deg,var(--amber-2),var(--amber));
+  color:#3a2408;border-color:transparent;
+  box-shadow:0 14px 30px rgba(201,122,18,.32)}
+.thumb-btn.primary span{color:#3a2408}
+@media (max-width:860px){
+  .thumb-actions{gap:8px}
+  .thumb-btn{min-height:60px;border-radius:16px;font-size:.92rem;
+    flex-direction:column;gap:2px;padding:8px 4px}
+}
+/* Abstract flow ribbons behind the hero balance (logo language). */
+.account.hero::before{content:"";position:absolute;inset:auto -10% -46% 34%;
+  height:130%;pointer-events:none;opacity:.5;
+  background:radial-gradient(closest-side,rgba(240,176,74,.35),transparent),
+  radial-gradient(closest-side,rgba(157,191,78,.20),transparent);
+  background-size:70% 60%,55% 50%;background-position:20% 30%,85% 70%;
+  background-repeat:no-repeat;animation:flowA 30s ease-in-out infinite alternate}
+/* Breathing room: numbers stay readable, sections stop crowding. */
+.panel{padding:28px}
+.panel h3{margin-top:30px}
+.lede{margin-bottom:16px}
+.stat-grid{gap:14px}
+@media (max-width:860px){.panel{padding:20px 16px}.panel h3{margin-top:24px}}
+/* Swipe drawer: vertical scroll still wins inside the drawer. */
+.sidebar{touch-action:pan-y}
+.nav-scrim{touch-action:none}
+@media (prefers-reduced-motion:reduce){
+  .account.hero::before{animation:none!important}
+  .thumb-btn:hover{transform:none}
+}
+/* Thumb actions are now the hero's last child; balance block keeps
+   its own placement instead of relying on :last-child. */
+.account.hero>.bal-block{flex:0 0 auto;margin-left:auto;position:relative;z-index:1}
+.account.hero:not(.signed-in)>.bal-block{display:none}
+.account.hero>div.thumb-actions{margin-left:0;flex:1 1 100%}
+@media (max-width:860px){
+  .account.hero>.bal-block{order:5;flex:1 1 100%;margin-left:0;
+    display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+    border-top:1px dashed var(--line-2);padding-top:12px}
+  .account.hero>div.thumb-actions{order:6}
+}
