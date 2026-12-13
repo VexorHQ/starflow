@@ -1,6 +1,7 @@
 import { CONFIG, FLOW, USDC, ASSETS, HORIZON, RPC_URL, PASSPHRASE, NATIVE_SAC } from "./config.js";
 import "./alive.js";
-import { $, lsGet, esc, fmt, fmtDate, b64, unb64, backupKey } from "./util.js";
+import { $, lsGet, esc, fmt, fmtDate, b64, unb64, backupKey,
+  parsePayrollCsv, payrollTotals, filterHistory, historyCsv } from "./util.js";
 import { createPasskeyVault, unlockPasskeyVault, hasPasskeyVault, passkeySupported } from "./passkey.js";
 const StellarSdk = window.StellarSdk;
 
@@ -208,6 +209,7 @@ function qrFigure(link, caption) {
 }
 function linkBox(link, caption) {
   const id = "copy-" + Math.random().toString(36).slice(2, 9);
+  const shareId = "share-" + Math.random().toString(36).slice(2, 9);
   queueMicrotask(() => {
     const btn = document.getElementById(id);
     if (btn) btn.addEventListener("click", async () => {
@@ -215,9 +217,22 @@ function linkBox(link, caption) {
       catch { btn.textContent = "Copy failed — select the link"; }
       setTimeout(() => { btn.textContent = "Copy link"; }, 2000);
     });
+    const share = document.getElementById(shareId);
+    if (share) share.addEventListener("click", async () => {
+      // Native share sheet on phones (WhatsApp etc.); copy elsewhere.
+      if (navigator.share) {
+        try { await navigator.share({ title: "Starflow", url: link }); }
+        catch { /* user closed the sheet */ }
+      } else btn?.click();
+    });
   });
   return `<div class="linkbox"><div class="grow"><div class="claimlink">${esc(link)}</div>
-    <button class="btn ghost small" id="${id}" type="button" style="margin-top:8px">Copy link</button></div>
+    <div class="row-btns">
+      <button class="btn ghost small" id="${id}" type="button">Copy link</button>
+      <button class="btn secondary small" id="${shareId}" type="button">Share…</button>
+    </div>
+    <p class="sub linkbox-note">Send it however you normally talk — chat, email,
+      or let them scan the QR. No wallet, no gas, no address to copy.</p></div>
     ${qrFigure(link, caption)}</div>`;
 }
 
@@ -275,6 +290,9 @@ function renderAccount() {
     $("balance").textContent = "—";
     $("other-balances").textContent = "";
     $("onboard").classList.remove("hidden");
+    $("onboard-form").classList.remove("hidden");
+    $("create-account").classList.remove("hidden");
+    $("backup-signin").classList.remove("hidden");
   }
   renderSavedAccounts();
 }
@@ -314,6 +332,7 @@ $("switch-account").addEventListener("click", () => {
   $("onboard").classList.remove("hidden");
   $("onboard-form").classList.remove("hidden");
   $("create-account").classList.remove("hidden");
+  $("backup-signin").classList.remove("hidden");
   $("onboard").scrollIntoView({ behavior: "smooth", block: "center" });
 });
 
@@ -803,6 +822,13 @@ $("request-create").addEventListener("click", () => {
     `Send this link or QR to whoever owes you:` + linkBox(link, "Scan to pay"));
 });
 let pendingRequest = null;
+document.querySelectorAll("#request-amount-chips button").forEach((b) =>
+  b.addEventListener("click", () => {
+    $("request-open-amount").value = b.dataset.amt;
+    document.querySelectorAll("#request-amount-chips button").forEach((x) =>
+      x.setAttribute("aria-pressed", String(x === b)));
+    $("request-open-amount").focus();
+  }));
 $("request-pay-btn").addEventListener("click", async (ev) => {
   if (!pendingRequest) return;
   if (!store.me) return out("request-pay-out",
@@ -820,11 +846,13 @@ $("request-pay-btn").addEventListener("click", async (ev) => {
     if (isSelf(to)) throw new Error("This is your own pay link — share it, don't pay it.");
     const dest = await resolveUsername(to);
     if (!dest) throw new Error(`@${to} is not registered on-chain.`);
+    const payerNote = $("request-pay-note").value.trim();
     const res = await buildAndSubmit([StellarSdk.Operation.payment({
       destination: dest, asset: StellarSdk.Asset.native(), amount: String(amount),
-    })]);
+    })], myKeypair(), payerNote || note || null);
     out("request-pay-out",
-      `Paid ${fmt(amount)} XLM to @${to}${note ? ` for “${esc(note)}”` : ""}. ` +
+      `Paid ${fmt(amount)} XLM to @${to}${note ? ` for “${esc(note)}”` : ""}` +
+      `${payerNote ? ` — note “${esc(payerNote)}” rides in the tx memo` : ""}. ` +
       `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
     history.replaceState(null, "", location.pathname);
     pendingRequest = null;
@@ -907,12 +935,51 @@ $("rec-run-due").addEventListener("click", () => runDueRecurring(true));
 
 // ---- Payroll: multi-asset batches, payslips, schedules, batch history ----
 function parsePayroll(text) {
-  return text.trim().split("\n").filter(Boolean).map((l) => {
-    const [name, amt, asset] = l.split(",").map((s) => s.trim());
-    return { name: (name || "").toLowerCase(), amt,
-      asset: (asset || "XLM").toUpperCase() };
-  });
+  return parsePayrollCsv(text).entries;
 }
+// Live preview: headcount + totals per asset + first validation error,
+// so a typo is caught before the one transaction that pays everyone.
+function renderPayrollPreview() {
+  const el = $("payroll-preview");
+  if (!el) return;
+  const { entries, errors } = parsePayrollCsv($("payroll-list").value);
+  if (!entries.length && !errors.length) { el.textContent = ""; return; }
+  const totals = Object.entries(payrollTotals(entries))
+    .map(([c, a]) => `${fmt(a)} ${c}`).join(" + ");
+  const err = errors.length
+    ? ` · line ${errors[0].line}: ${errors[0].message}` : "";
+  const perr = entries.length ? payrollError(entries) : null;
+  el.textContent = `${entries.length} ${entries.length === 1 ? "person" : "people"}` +
+    (totals ? ` · ${totals} total` : "") + err +
+    (perr && !err ? ` · ${perr}` : "");
+  el.classList.toggle("bad", !!(err || perr));
+}
+$("payroll-list").addEventListener("input", renderPayrollPreview);
+$("payroll-file").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  try {
+    const { entries, errors } = parsePayrollCsv(await file.text());
+    if (!entries.length) {
+      return out("payroll-out",
+        `No payroll rows found in ${esc(file.name)} — expected ` +
+        `username, amount[, asset] per line.`, false);
+    }
+    $("payroll-list").value = entries
+      .map((e) => `${e.name}, ${e.amt}${e.asset !== "XLM" ? ", " + e.asset : ""}`)
+      .join("\n");
+    renderPayrollPreview();
+    out("payroll-out",
+      `Imported ${entries.length} ${entries.length === 1 ? "person" : "people"} ` +
+      `from ${esc(file.name)}.` +
+      (errors.length
+        ? ` Skipped ${errors.length} bad row(s): ` +
+          errors.map((e) => `line ${e.line} (${e.message})`).join(", ") + "."
+        : " Check the totals, then run payroll."),
+      !errors.length);
+  } catch (e) { out("payroll-out", errText(e), false); }
+});
 async function runPayroll(entries) {
   const built = [];
   for (const e of entries) built.push({ ...e, ...(await payOp(e.name, e.amt, e.asset)) });
@@ -1755,50 +1822,85 @@ $("analytics-load").addEventListener("click", async () => {
 });
 
 // ---- History with human labels, dates, sponsor recognised ----
+// Rows are structured once ({date,label,amount,asset,hash}) so search,
+// in/out filter and CSV export all read the same truth the UI shows.
+let historyRows = [];
+function renderHistory() {
+  const rows = filterHistory(historyRows, $("history-query").value,
+    $("history-direction").value);
+  $("history-count").textContent = historyRows.length
+    ? `Showing ${rows.length} of ${historyRows.length} movements` +
+      (rows.length !== historyRows.length ? " — clear the search to see all" : "")
+    : "";
+  $("history-export").disabled = !rows.length;
+  $("history-list").innerHTML = rows.length ? rows.map((r) => `<li>
+      <span class="${r.amount == null ? "muted" : ""}">${esc(r.label)}
+        <div class="hist-date">${r.date ? fmtDate(r.date) : ""}${
+          r.hash ? ` · <a href="${explorerTx(r.hash)}" target="_blank" rel="noopener">tx</a>` : ""}</div></span>
+      <span class="hist-amt">${r.amount == null ? "" :
+        `${r.amount > 0 ? "+" : r.amount < 0 ? "−" : ""}${fmt(Math.abs(r.amount))} ${esc(r.asset)}`}</span>
+    </li>`).join("")
+    : `<li class="muted">${historyRows.length
+        ? "Nothing matches that search."
+        : "Nothing yet — your first payment will show up here."}</li>`;
+}
+$("history-query").addEventListener("input", renderHistory);
+$("history-direction").addEventListener("change", renderHistory);
+$("history-export").addEventListener("click", () => {
+  const rows = filterHistory(historyRows, $("history-query").value,
+    $("history-direction").value);
+  const blob = new Blob([historyCsv(rows)], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `starflow-history-${store.me?.username || "account"}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast(`Exported ${rows.length} movement${rows.length === 1 ? "" : "s"} as CSV`);
+});
 $("history-load").addEventListener("click", async () => {
   skeleton("history-list", 4);
   if (!store.me) return out("history-out", "Create your account first.", false);
   try {
-    const page = await horizon.payments().forAccount(store.me.publicKey).order("desc").limit(15).call();
+    const page = await horizon.payments().forAccount(store.me.publicKey).order("desc").limit(50).call();
     // Resolve every counterparty name in parallel first; the render
     // loop below then hits only the cache.
     await Promise.all([...new Set(page.records.flatMap((r) =>
       [r.from, r.to, r.funder].filter(Boolean)))].map((a) => usernameOf(a)));
-    const rows = [];
+    historyRows = [];
     for (const r of page.records) {
-      const when = r.created_at ? `<div class="hist-date">${fmtDate(r.created_at)}</div>` : "";
+      const base = { date: r.created_at || "", hash: r.transaction_hash || "" };
       if (r.type === "create_account") {
         const funder = r.funder ? await usernameOf(r.funder) : "Starflow sponsor";
-        rows.push(`<li><span>Account created, sponsored by ${esc(funder)}${when}</span>
-          <span class="hist-amt">+${fmt(r.starting_balance)} XLM</span></li>`);
+        historyRows.push({ ...base, asset: "XLM",
+          amount: Number(r.starting_balance || 0),
+          label: `Account created, sponsored by ${funder}` });
       } else if (r.type === "payment" || r.type.startsWith("path_payment")) {
         const incoming = r.to === store.me.publicKey;
         const other = incoming ? r.from : r.to;
-        const amt = r.amount || r.destination_amount;
-        const code = r.asset_code || r.destination_asset_code || "XLM";
+        const amt = Number(r.amount || r.destination_amount || 0);
         const label = r.type.startsWith("path_payment")
           ? (incoming ? "Tip received from" : "Tip sent to")
           : (incoming ? "Received from" : "Sent to");
-        rows.push(`<li><span>${label} ${esc(await usernameOf(other))}${when}</span>
-          <span class="hist-amt">${incoming ? "+" : "−"}${fmt(amt)} ${code}</span></li>`);
+        historyRows.push({ ...base, amount: incoming ? amt : -amt,
+          asset: r.asset_code || r.destination_asset_code || "XLM",
+          label: `${label} ${await usernameOf(other)}` });
       } else if (r.type === "create_claimable_balance") {
-        const code = r.asset === "native" ? "XLM" : r.asset.split(":")[0];
-        rows.push(`<li><span>Claim link funded — waiting for them to claim${when}</span>
-          <span class="hist-amt">−${fmt(r.amount)} ${code}</span></li>`);
+        historyRows.push({ ...base, amount: -Number(r.amount || 0),
+          asset: r.asset === "native" ? "XLM" : r.asset.split(":")[0],
+          label: "Claim link funded — waiting for them to claim" });
       } else if (r.type === "claim_claimable_balance") {
-        const ccode = r.asset && r.asset !== "native" ? r.asset.split(":")[0] : "XLM";
-        rows.push(`<li><span>Claimed waiting money${when}</span>
-          <span class="hist-amt">+${fmt(r.amount || 0)} ${ccode}</span></li>`);
+        historyRows.push({ ...base, amount: Number(r.amount || 0),
+          asset: r.asset && r.asset !== "native" ? r.asset.split(":")[0] : "XLM",
+          label: "Claimed waiting money" });
       } else {
-        const label = r.type === "invoke_host_function"
-          ? "Contract call (username registry / escrow)" : r.type.replaceAll("_", " ");
-        rows.push(`<li><span class="muted">${esc(label)}${when}</span><span></span></li>`);
+        historyRows.push({ ...base, amount: null, asset: "",
+          label: r.type === "invoke_host_function"
+            ? "Contract call (username registry / escrow)"
+            : r.type.replaceAll("_", " ") });
       }
     }
-    $("history-list").innerHTML = rows.join("") ||
-      `<li class="muted">Nothing yet — your first payment will show up here.</li>`;
+    renderHistory();
     out("history-out", "");
-  } catch (e) { out("history-out", errText(e), false); }
+  } catch (e) { out("history-out", errText(e), false); renderHistory(); }
 });
 
 // ---- Sign in on another device, like a person would ----
@@ -1821,6 +1923,14 @@ $("receive-link").addEventListener("click", () => {
     `no wallet or gas needed on their side:` + linkBox(link, "Scan to pay me"));
   $("receive-out").scrollIntoView({ behavior: "smooth", block: "center" });
 });
+// Signed-in messages reuse the onboard card for its output area, but
+// the create-account form must not reappear under a signed-in user.
+function showOnboardMessage() {
+  $("onboard").classList.remove("hidden");
+  $("onboard-form").classList.add("hidden");
+  $("create-account").classList.add("hidden");
+  $("backup-signin").classList.add("hidden");
+}
 $("add-device").addEventListener("click", () => {
   if (!store.me) return;
   const link = `${location.origin}${location.pathname}` +
@@ -1829,7 +1939,7 @@ $("add-device").addEventListener("click", () => {
     `Open this on your other device to sign in as @${esc(store.me.username)}. ` +
     `Treat it like a password — anyone holding the link holds the account.` +
     linkBox(link, "Scan to sign in"));
-  $("onboard").classList.remove("hidden");
+  showOnboardMessage();
   $("onboard-out").scrollIntoView({ behavior: "smooth", block: "center" });
 });
 // Passphrase-encrypted backup: PBKDF2 (210k rounds) -> AES-GCM, all in
@@ -1886,6 +1996,7 @@ $("backup-file").addEventListener("change", async (ev) => {
 });
 
 function renderAllLists() {
+  renderPayrollPreview();
   renderContacts();
   renderSentClaims();
   renderRecurring();
@@ -1931,6 +2042,7 @@ function handleLandingHash() {
     const open = !pendingRequest.amount;
     $("request-open-amount").style.display = open ? "" : "none";
     $("request-open-label").style.display = open ? "" : "none";
+    $("request-amount-chips").style.display = open ? "flex" : "none";
     $("request-text").innerHTML = open
       ? `<b>Pay @${esc(pendingRequest.to)}</b> — any amount, straight to their username.`
       : `<b>@${esc(pendingRequest.to)} requests ${fmt(pendingRequest.amount)} XLM</b>` +
@@ -1996,10 +2108,10 @@ $("passkey-create")?.addEventListener("click", async () => {
     toast("Passkey vault created — unlock with your device next time");
     out("onboard-out", "Your key is now also stored as passkey-encrypted " +
       "ciphertext on this device. Sign out and use “Unlock with passkey”.");
-    $("onboard").classList.remove("hidden");
+    showOnboardMessage();
     refreshPasskeyButton();
   } catch (e) { out("onboard-out", errText(e), false);
-    $("onboard").classList.remove("hidden"); }
+    showOnboardMessage(); }
 });
 function refreshPasskeyButton() {
   const b = $("passkey-unlock");

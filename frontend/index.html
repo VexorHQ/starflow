@@ -93,7 +93,7 @@
       <div id="saved-accounts"></div>
     </div>
     <button class="btn" id="create-account">Create my account</button>
-    <div style="flex-basis:100%">
+    <div style="flex-basis:100%" id="backup-signin">
       <label for="backup-file">Already have Starflow? Sign in with your backup file</label>
       <input id="backup-file" type="file" accept="application/json,.json">
       <button class="btn secondary" id="passkey-unlock" type="button" style="display:none">Unlock with passkey</button>
@@ -138,7 +138,12 @@
       <p class="sub" style="margin-top:8px">Paying sends real testnet XLM from your Starflow account.
         No account yet? Create one above first — it is sponsored, no gas needed.</p>
     </div>
-    <div><label for="request-open-amount" id="request-open-label" style="display:none">Amount (XLM)</label><input id="request-open-amount" type="number" min="0.0000001" step="any" inputmode="decimal" placeholder="10" style="display:none"></div>
+    <div><label for="request-open-amount" id="request-open-label" style="display:none">Amount (XLM)</label><input id="request-open-amount" type="number" min="0.0000001" step="any" inputmode="decimal" placeholder="10" style="display:none">
+      <div class="amount-chips" id="request-amount-chips" style="display:none" role="group" aria-label="Quick amounts">
+        <button type="button" data-amt="5">5</button><button type="button" data-amt="10">10</button><button type="button" data-amt="25">25</button><button type="button" data-amt="50">50</button>
+      </div>
+      <label for="request-pay-note">Note for them (optional)</label>
+      <input id="request-pay-note" maxlength="28" placeholder="e.g. thanks!"></div>
     <button class="btn" id="request-pay-btn">Pay this request</button>
     <div class="out" id="request-pay-out" style="flex-basis:100%"></div>
   </div>
@@ -216,6 +221,13 @@
     <textarea id="payroll-list" rows="4">maya, 25
 kenji, 25
 lucia, 25</textarea>
+    <div class="payroll-tools">
+      <label class="file-btn" for="payroll-file">Import CSV from spreadsheet</label>
+      <input id="payroll-file" type="file" accept=".csv,.txt,text/csv" class="visually-hidden">
+      <span class="payroll-preview" id="payroll-preview" role="status"></span>
+    </div>
+    <p class="sub">CSV with a header row works too (<code>username,amount,asset</code>) —
+      bad rows are reported by line, never silently dropped.</p>
     <button class="btn" id="payroll-send">Run payroll</button>
     <div class="out" id="payroll-out"></div>
 
@@ -386,7 +398,15 @@ lucia, 25</textarea>
     <h2>History, in names</h2>
     <p class="lede">Every movement on your account, read from Horizon. People show up as
       usernames, not 56-character addresses.</p>
-    <button class="btn secondary" id="history-load" style="margin-top:0">Refresh history</button>
+    <div class="history-tools">
+      <button class="btn secondary" id="history-load" style="margin-top:0">Refresh history</button>
+      <div class="history-search"><label class="visually-hidden" for="history-query">Search history</label>
+        <input id="history-query" type="search" placeholder="Search a name, asset or tx…" autocomplete="off"></div>
+      <div><label class="visually-hidden" for="history-direction">Direction</label>
+        <select id="history-direction"><option value="all">All movement</option><option value="in">Money in</option><option value="out">Money out</option></select></div>
+      <button class="btn ghost" id="history-export" type="button" style="margin-top:0" disabled>Export CSV</button>
+    </div>
+    <p class="sub" id="history-count" role="status"></p>
     <ul class="history" id="history-list" style="margin-top:14px"></ul>
     <div class="out" id="history-out"></div>
   </section>

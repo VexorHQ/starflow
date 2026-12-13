@@ -905,3 +905,56 @@ html.nav-open,body.nav-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){
   .topbar,.sidebar{transition:none!important}
 }
+
+/* Round 11: payroll CSV import + live totals, history search/filter/
+   export, pay-link amount chips, share button. Visual fixes from the
+   screenshot audit: payslip cards no longer stretch into tall empty
+   columns, toast sits bottom-right on desktop instead of over the QR,
+   link box copy fills the space beside the QR. */
+.visually-hidden{position:absolute!important;width:1px;height:1px;
+  overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.payroll-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  margin-top:12px}
+.file-btn{display:inline-flex;align-items:center;min-height:46px;margin:0;
+  padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:700;
+  font-size:.9rem;color:#7c520c;background:var(--amber-soft);
+  border:1.5px dashed rgba(201,122,18,.55);transition:all .2s}
+.file-btn:hover{background:var(--amber);color:#fff8ec;border-style:solid}
+html[data-theme="dark"] .file-btn{color:#f0c46a}
+.payroll-preview{font-weight:700;color:var(--ink-2);font-size:.95rem}
+.payroll-preview.bad{color:var(--bad)}
+.history-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.history-tools .btn{min-height:48px}
+.history-search{flex:1 1 220px}
+.history-search input,.history-tools select{min-height:48px;height:100%}
+#history-count{margin:10px 0 0}
+#history-export:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.amount-chips{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.amount-chips button{flex:1 1 56px;min-height:46px;border-radius:999px;
+  border:1.5px solid var(--line-2);background:var(--ivory);color:var(--ink-2);
+  font:inherit;font-weight:750;cursor:pointer;transition:all .2s}
+.amount-chips button:hover{border-color:var(--amber);color:var(--ink);
+  transform:translateY(-1px)}
+.amount-chips button[aria-pressed="true"]{
+  background:linear-gradient(125deg,var(--amber-2),var(--amber));
+  color:#3a2408;border-color:transparent;
+  box-shadow:0 8px 20px rgba(201,122,18,.30)}
+.linkbox-note{margin:10px 0 0}
+.linkbox .row-btns{margin-top:10px}
+.cards{align-items:start}
+.slip pre{font-size:.78rem;line-height:1.5;margin:10px 0}
+.slip .btn{margin-top:6px}
+@media (min-width:861px){
+  .toast{left:auto;right:26px;transform:translateY(20px)}
+  .toast.show{transform:none}
+}
+@media (max-width:860px){
+  .history-tools{display:grid;grid-template-columns:1fr 1fr}
+  .history-search{grid-column:1/-1;order:-1}
+  .history-tools .btn{width:auto;margin-top:0}
+  .payroll-tools{gap:10px}
+  .file-btn{min-height:48px;justify-content:center}
+  .payroll-preview{flex:1 1 100%}
+}
+
+.slip{white-space:normal} /* pre-wrap on the card rendered markup whitespace as blank lines */

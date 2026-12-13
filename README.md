@@ -267,3 +267,30 @@ item carries an icon chip, a one-line sublabel, an active badge dot +
 indicator bar, and a staggered entrance; creamy grain texture, inner
 top highlights and diffuse shadows run through the drawer and the
 whole UI (heading accents, chip/stat depth), calm rather than busy.
+
+## Round 11
+
+Payroll meets real operations work: **CSV import** from a spreadsheet
+export (header row, `@names`, comma/semicolon/tab, quoted cells) with
+bad rows reported by line instead of silently dropped, plus a **live
+preview** — headcount, totals per asset, and the first validation
+error — before the one transaction that pays everyone. History is now
+searchable: structured rows feed a **name/asset/tx search, money-in /
+money-out filter, and CSV export** of exactly the filtered view (tx
+hashes included, for accounting). The open-amount pay link gained
+**quick-amount chips and an optional payer note** that rides in the
+transaction memo, and every link box gained a native **Share…** button
+(share sheet on phones, copy elsewhere). Screenshot-audit fixes:
+payslip cards no longer stretch into tall empty columns, the toast
+sits bottom-right on desktop instead of over the QR, the signed-in
+home no longer resurrects the create-account form under account
+messages (and sign-out restores it), and E2E screenshots scroll to top
+and clear the toast so the fixed topbar never ghosts over headings.
+Pure helpers (`parsePayrollCsv`, `payrollTotals`, `filterHistory`,
+`historyCsv`) live in `frontend/js/util.js` with unit tests.
+
+Skill → Perubahan: frontend-design/ui-ux-pro-max → preview-before-send,
+search/filter/export where operators actually look, chips on the pay
+link; a11y → labelled search/direction controls, `aria-pressed` chips,
+44px+ targets; systematic-debugging → onboard-form resurrection root
+cause; humanizer → plain error copy with line numbers.

@@ -86,7 +86,9 @@ the waiting money — fees covered. Four modules share one dashboard:
   receives a claimable balance, so nobody needs an account or trustline before
   payday. Per-person asset column (XLM or FLOW — FLOW converts by path payment
   for registered teammates), payslips per employee (view + download as text),
-  scheduled payroll runs, and batch history.
+  scheduled payroll runs, batch history, CSV import from a spreadsheet
+  with per-line error reporting, and a live headcount/totals preview
+  before sending.
 - **Escrow** — funds lock in a Soroban contract. The depositor releases them
   when the work is done, or refunds after the deadline. Neither side trusts
   the other, or Starflow, with custody. Escrow v2 adds milestone escrows:
@@ -102,7 +104,8 @@ the waiting money — fees covered. Four modules share one dashboard:
   money-in/out dashboard with a per-module volume breakdown.
 
 One dashboard holds all of it: username onboarding, multi-asset balance, and
-a history that shows people as usernames instead of 56-character addresses.
+a history that shows people as usernames instead of 56-character addresses,
+with search, money-in/out filter, and CSV export for accounting.
 
 ### How the gasless part actually works
 
