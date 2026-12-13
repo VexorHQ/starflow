@@ -25,7 +25,8 @@ suffix = format(int(time.time()), "x")[-5:]
 alice = f"e2e_alice_{suffix}"
 bob = f"e2e_bob_{suffix}"
 carol = f"e2e_carol_{suffix}"
-results = {"alice": alice, "bob": bob, "carol": carol, "steps": []}
+dave = f"e2e_dave_{suffix}"
+results = {"alice": alice, "bob": bob, "carol": carol, "dave": dave, "steps": []}
 
 
 def step(name, detail=""):
@@ -41,6 +42,7 @@ def wait_text(page, selector, needle, timeout=90_000):
 
 
 def shot(page, name):
+    page.wait_for_timeout(900)  # let entrance stagger settle before capture
     page.screenshot(path=f"screenshot-{name}.png", full_page=True)
     step(f"screenshot-{name}.png")
 
@@ -90,7 +92,7 @@ with sync_playwright() as pw:
     bob_page.wait_for_selector("#claim-panel", state="visible")
     assert bob_page.input_value("#claim-username") == bob
     bob_page.click("#claim-btn")
-    txt = wait_text(bob_page, "#claim-out", "Claimed 25")
+    txt = wait_text(bob_page, "#claim-out", "Claimed 25.00 XLM")
     step("claim redeemed", txt.strip()[:140])
     wait_text(bob_page, "#balance", "25")
     shot(bob_page, "claim")
@@ -169,14 +171,17 @@ with sync_playwright() as pw:
     txt = wait_text(page, "#rec-out", "Recurring payment sent")
     step("recurring run", txt.strip()[:140])
 
-    # 11. FLOW payroll to registered bob + scheduled payroll run.
+    # 11. FLOW payroll: registered bob (path payment) + unregistered dave
+    #     (FLOW claim link), then scheduled payroll run.
     page.click("nav.tabs button[data-panel='payroll']")
-    page.fill("#payroll-list", f"{bob}, 4, FLOW")
+    page.fill("#payroll-list", f"{bob}, 4, FLOW\n{dave}, 3, FLOW")
     page.evaluate("() => { document.querySelector('#payroll-out').textContent = ''; }")
     page.click("#payroll-send")
     txt = wait_text(page, "#payroll-out", "Payroll done")
     assert "FLOW" in page.text_content("#slip-list")
     step("payroll FLOW multi-asset", txt.strip()[:140])
+    dave_link = page.text_content("#payroll-out .claimlink").strip()
+    step("payroll FLOW claim link for unregistered", dave)
     page.fill("#payroll-sched-name", "e2e weekly")
     page.click("#payroll-sched-create")
     wait_text(page, "#payroll-sched-out", "Saved")
@@ -192,7 +197,7 @@ with sync_playwright() as pw:
     carol_page.goto(carol_link, wait_until="networkidle")
     carol_page.wait_for_selector("#claim-panel", state="visible")
     carol_page.click("#claim-btn")
-    txt = wait_text(carol_page, "#claim-out", "Claimed 10")
+    txt = wait_text(carol_page, "#claim-out", "Claimed 10.00 XLM")
     step("carol claimed (arbiter)", txt.strip()[:120])
 
     # 13. Milestone escrow v2: create 4+6, release #1, dispute,
@@ -240,14 +245,15 @@ with sync_playwright() as pw:
     txt = wait_text(bob_page, "#sub-out", "Subscribed")
     step("subscription first period", txt.strip()[:160])
 
-    # 15. Split payout: Alice sends 20% of incoming tips to Bob.
+    # 15. Automatic split payout: saving arms it; the watcher splits
+    #     Alice's incoming tips to Bob with no further button press.
     page.fill("#split-to", bob)
     page.fill("#split-pct", "20")
     page.click("#split-save")
-    wait_text(page, "#split-out", "Split saved")
-    page.click("#split-run")
-    txt = wait_text(page, "#split-out", "Split payout sent")
-    step("split payout", txt.strip()[:180])
+    txt = wait_text(page, "#split-out", "Automatic split payout", timeout=120_000)
+    step("automatic split payout (no button)", txt.strip()[:180])
+    assert "Supporter" in page.text_content("#tier-list"), page.text_content("#tier-list")
+    step("tier listed for creator", "Supporter")
     page.click("#creator-analytics-load")
     txt = wait_text(page, "#creator-analytics", "distinct supporters")
     step("creator analytics", re.sub(r"\s+", " ", txt.strip())[:180])
@@ -255,16 +261,51 @@ with sync_playwright() as pw:
     # 16. Reputation + analytics dashboards.
     page.click("nav.tabs button[data-panel='reputation']")
     page.click("#reputation-load")
-    txt = wait_text(page, "#reputation-body", "reputation score")
+    txt = wait_text(page, "#reputation-body", "Computed entirely on-chain", timeout=180_000)
     step("reputation", re.sub(r"\s+", " ", txt.strip())[:200])
     shot(page, "reputation")
     page.click("nav.tabs button[data-panel='analytics']")
     page.click("#analytics-load")
-    txt = wait_text(page, "#analytics-body", "Volume by module")
+    txt = wait_text(page, "#analytics-body", "Volume by module", timeout=180_000)
     step("analytics", re.sub(r"\s+", " ", txt.strip())[:200])
     shot(page, "analytics")
 
-    # 17. Dashboard (pay panel) + mobile 390px bottom-nav, no overflow.
+    # 17. Dave claims his FLOW payroll link (sponsored trustline + claim).
+    ctx4 = browser.new_context(viewport={"width": 1280, "height": 900})
+    dave_page = ctx4.new_page()
+    dave_page.goto(dave_link, wait_until="networkidle")
+    dave_page.wait_for_selector("#claim-panel", state="visible")
+    dave_page.click("#claim-btn")
+    txt = wait_text(dave_page, "#claim-out", "FLOW")
+    assert "Claimed" in txt and "3" in txt, txt
+    step("dave claimed FLOW payroll", txt.strip()[:140])
+    wait_text(dave_page, "#other-balances", "FLOW")
+    step("dave FLOW balance", dave_page.text_content("#other-balances"))
+
+    # 18. Profile sync: Alice's contacts/tiers live on-chain. Wait for the
+    #     sync chain, then sign in as Alice in a FRESH browser context
+    #     (only her key copied, no settings) and watch them reload.
+    page.evaluate("() => window.starflowSyncIdle()")
+    me_json = page.evaluate("() => localStorage.getItem('starflow-me')")
+    ctx5 = browser.new_context(viewport={"width": 1280, "height": 900})
+    fresh = ctx5.new_page()
+    fresh.goto(BASE, wait_until="networkidle")
+    fresh.evaluate(
+        """(me) => { localStorage.setItem('starflow-me', me);
+                     const a = JSON.parse(me);
+                     localStorage.setItem('starflow-accounts',
+                       JSON.stringify({[a.username]: a})); }""", me_json)
+    fresh.reload(wait_until="networkidle")
+    wait_text(fresh, "#contact-list", bob, timeout=60_000)
+    step("profile contacts reloaded on-chain in fresh browser", bob)
+    fresh.click("nav.tabs button[data-panel='creator']")
+    wait_text(fresh, "#tier-list", "Supporter", timeout=60_000)
+    step("profile tiers reloaded on-chain in fresh browser", "Supporter")
+    fresh.click("nav.tabs button[data-panel='pay']")
+    wait_text(fresh, "#rec-list", bob, timeout=60_000)
+    step("profile recurring schedule reloaded on-chain", bob)
+
+    # 19. Dashboard (pay panel) + mobile 390px bottom-nav, no overflow.
     page.click("nav.tabs button[data-panel='pay']")
     shot(page, "dashboard")
     mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})

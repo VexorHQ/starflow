@@ -2,9 +2,11 @@
 
 > **STATUS: DRAFT — DO NOT SUBMIT YET.**
 > Submission opens **14 Dec 2026, 23:00 WIB**. Nothing in this file is submitted.
-> Submit only after Junes gives explicit ACC. Round 3 is closed: every expanded
-> feature below was proven on testnet / in the live dashboard on 2026-12-13
-> (40-step browser e2e, contract tests, escrow-v2 deployed — see Section 3).
+> Submit only after Junes gives explicit ACC. Round 4: settings moved on-chain
+> (profile contract), FLOW payroll claim links, automatic split payout, fully
+> on-chain reputation, modern animated redesign. Video: the round-3 recording
+> is NOT final — Junes decided 2026-12-13 the demo video is remade only after
+> the project is truly finished and he says enough. Do not upload demo.mp4.
 > Sections marked **[VERIFIED]** are backed by `README.md`, `deployment.json`,
 > `asset.json`, and `e2e-results.json` as of 2026-12-13. Known weaknesses are
 > stated plainly in "Honest status" — they stay in the pasted text.
@@ -166,19 +168,15 @@ treasury.
 
 Known weaknesses, plainly:
 
-- Schedules, contacts, and creator tiers live in browser localStorage.
-  Recurring payments, scheduled payroll, and subscription renewals execute
-  when the dashboard is opened and they are due — there is no server-side
-  scheduler yet, so a closed browser means a late run, not a lost one.
-- Payroll in FLOW only works for teammates who already have a registered
-  account with a FLOW trustline; a FLOW row for an unregistered person is
-  rejected instead of becoming a claimable balance (XLM rows still claim
-  fine for people with no account).
-- Split payout is triggered by a button press or by its schedule when the
-  dashboard runs — it is not an automatic on-chain split at tip time.
-- The reputation score is partly derived from the browser's local activity
-  log (module completions) combined with on-chain movements from Horizon;
-  it is not yet a fully on-chain, third-party-verifiable score.
+- Contacts, schedules, tiers, subscriptions and split settings live on-chain
+  in the profile contract (browser only caches them). Recurring payments,
+  scheduled payroll, and subscription renewals still execute when the
+  dashboard is opened and they are due — there is no server-side scheduler
+  yet, so a closed browser means a late run, not a lost one.
+- Split payout is automatic while the dashboard is open (Horizon watcher,
+  processed IDs on-chain); it is not an on-chain split at tip time, and a
+  closed dashboard splits on next open.
+- User keys still live in browser local storage (passkeys/recovery roadmap).
 - Hosting: the public demo is static GitHub Pages with a Friendbot fallback
   (see above). The sponsor service in `api/` is ready but not hosted yet;
   importing the project into Vercel was deliberately postponed by the team
@@ -253,10 +251,9 @@ and analytics in one dashboard.
 - [ ] Contract IDs and tx hashes above still match `deployment.json` /
       `asset.json` at submit time (re-deploy = update this file first).
 - [ ] Category/track read from the live DoraHacks form — not guessed here.
-- [x] Video recorded from the script below (`demo.mp4` in repo, English
-      narration + burned-in captions, proven features only).
-- [ ] Video uploaded (YouTube) and its link pasted into the form — upload
-      only on Junes's ACC.
+- [ ] Video: round-3 `demo.mp4` is superseded, NOT final (Junes 2026-12-13:
+      remake only after the project is truly finished and he says enough).
+      Do not upload it.
 - [ ] Hosting honesty kept in the pasted text (static Pages + Friendbot
       fallback vs. sponsor `api/` ready but not yet hosted) — update it if
       the sponsor deploy lands before submit.

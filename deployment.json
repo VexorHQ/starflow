@@ -16,5 +16,11 @@
     "uploadTx": "df08690ecde478a4e00ce59ca91f56d898d0e534f6dae15b6b6c5bf7ba7d7818",
     "createTx": "f53735c05f932b1950ac71113a80d89e3483e39ca4ae0a6afe318bf4d16314a2",
     "deployedAt": "2026-12-13T11:19:28.730Z"
+  },
+  "profile": {
+    "contractId": "CC2IIKDS7POOTVBIUKQNQNNK3ER2NKWR4Z4B4RMY2V5I2OUS67URYTG2",
+    "uploadTx": "afbfeba78739b65b0a7e0c0939e2d9be5a74558a80db2e794692ef97336cfbb3",
+    "createTx": "f2f472bb50fecf16a54695d56b90fe817eb4fe849198eeadc5b1c179d0e25dd2",
+    "deployedAt": "2026-12-13T12:06:17.312Z"
   }
 }

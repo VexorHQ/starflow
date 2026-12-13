@@ -5,7 +5,7 @@ export default async (req, res) => {
   try {
     if (!sponsor) throw new Error("Sponsor not configured");
     const inner = S.TransactionBuilder.fromXDR(req.body?.xdr, S.Networks.TESTNET);
-    const bump = S.TransactionBuilder.buildFeeBumpTransaction(sponsor, "1000000", inner, S.Networks.TESTNET);
+    const bump = S.TransactionBuilder.buildFeeBumpTransaction(sponsor, String(Number(inner.fee) * 3 + 5000000), inner, S.Networks.TESTNET);
     bump.sign(sponsor);
     const r = await horizon.submitTransaction(bump);
     res.json({ hash: r.hash, feePayer: sponsor.publicKey() });

@@ -78,7 +78,7 @@ async function feebump({ xdr }) {
   if (!sponsor) throw new Error("Sponsor not configured; run scripts/setup-asset.mjs");
   const inner = S.TransactionBuilder.fromXDR(xdr, S.Networks.TESTNET);
   const bump = S.TransactionBuilder.buildFeeBumpTransaction(
-    sponsor, "1000000", inner, S.Networks.TESTNET);
+    sponsor, String(Number(inner.fee) * 3 + 5000000), inner, S.Networks.TESTNET);
   bump.sign(sponsor);
   const res = await horizon.submitTransaction(bump);
   return { hash: res.hash, feePayer: sponsor.publicKey() };
@@ -94,6 +94,7 @@ createServer(async (req, res) => {
         escrowContract: deployment.contractId,
         escrowV2Contract: deployment.escrowV2?.contractId || null,
         registryContract: deployment.registry?.contractId || null,
+        profileContract: deployment.profile?.contractId || null,
         flowAsset: asset?.flowAsset || null,
       });
     }

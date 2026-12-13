@@ -25,7 +25,9 @@ Repo: https://github.com/VexorHQ/starflow
   contacts, and recurring payments that run from the dashboard when due.
 - **Payroll** — one transaction pays a whole borderless team; each person receives a
   claimable balance, so nobody needs an account or trustline before payday. Per-person
-  asset column (XLM or FLOW — FLOW converts by path payment for registered teammates),
+  asset column (XLM or FLOW — FLOW converts by path payment for registered teammates,
+  and teammates without an account yet get a FLOW claim link: the same transaction
+  converts XLM→FLOW to the employer, then locks it in a claimable balance),
   payslips per employee (view + download as text), scheduled payroll, batch history.
 - **Escrow** — funds lock in a Soroban contract (`contracts/escrow`). The depositor
   releases them when the work is done, or refunds after the deadline. Neither side
@@ -35,17 +37,22 @@ Repo: https://github.com/VexorHQ/starflow
   Deadline reminders show on every escrow.
 - **Creator** — tip in XLM; the creator receives FLOW (or XLM) through a Stellar path
   payment routed over live testnet DEX liquidity, quoted before you confirm. Paid
-  tiers with subscribe links, subscriptions that renew on schedule, split payout
-  (a share of incoming tips forwarded to a collaborator, same asset, schedulable),
+  tiers with subscribe links, subscriptions that renew on schedule, automatic split
+  payout (a share of incoming tips forwarded to a collaborator, same asset — the
+  dashboard watches Horizon and splits new tips with no button press),
   and creator analytics read from Horizon.
-- **Reputation + Analytics** — one score across modules (pay / payroll / escrow /
-  creator completions + on-chain movements) and a money-in/out dashboard with a
-  per-module volume breakdown, read from Horizon plus the browser's activity log.
+- **Reputation + Analytics** — one score across modules, computed entirely from
+  on-chain data: Horizon operations classified by module (multi-person transactions
+  are payroll, path payments are creator tips, single payments/claim links are pay)
+  plus escrows read directly from both escrow contracts. The same score in any
+  browser; anyone can recompute it. Analytics uses the same classification.
 
 One dashboard holds all of it — sidebar navigation on desktop, bottom nav on mobile:
 username onboarding, multi-asset balance, and a history that shows people as
-usernames instead of 56-character addresses. Schedules, contacts, tiers and slips
-live in the browser; every payment they trigger is a real testnet transaction.
+usernames instead of 56-character addresses. Contacts, schedules, tiers, subscriptions
+and split settings live on-chain in the **profile contract** (`contracts/profile`,
+owner-authorized writes, JSON values); the browser only caches them, so they follow
+the account across browsers. Every payment they trigger is a real testnet transaction.
 
 ## How the gasless part actually works
 
@@ -95,8 +102,10 @@ Contracts:
 cd contracts/escrow    && cargo test && stellar contract build && cd ../..
 cd contracts/escrow-v2 && cargo test && stellar contract build && cd ../..
 cd contracts/registry  && cargo test && stellar contract build && cd ../..
+cd contracts/profile   && cargo test && stellar contract build && cd ../..
 npm run deploy:escrow    # uploads WASM + creates the contract on testnet
 npm run deploy:registry
+node scripts/deploy-profile.mjs
 ```
 
 Verification:
@@ -112,6 +121,7 @@ Deployment details (contract IDs, transaction hashes) land in `deployment.json` 
 - Escrow: `CDHTM6JHKHK5OIXFBANMTWQASYX5IBB2C4VPH3TMARJTIBWVODUQ446K`
 - Escrow v2 (milestones + dispute + arbiter): `CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU`
 - Registry: `CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF`
+- Profile (on-chain settings): `CC2IIKDS7POOTVBIUKQNQNNK3ER2NKWR4Z4B4RMY2V5I2OUS67URYTG2`
 - Sponsor / FLOW issuer: `GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3`
 
 Secrets stay in `.env.local` (git-ignored, mode 600).
@@ -137,3 +147,12 @@ Secrets stay in `.env.local` (git-ignored, mode 600).
   feature through the real dashboard (request paid, recurring run, FLOW payroll +
   scheduled payroll, milestone release → dispute → arbiter resolution, tier +
   subscription, split payout, reputation/analytics, mobile 390px bottom nav).
+- Round-4 self-review against the round-3 weakness list → contacts/schedules/tiers/
+  subscriptions/split settings moved from localStorage into the Soroban profile
+  contract (cargo tests 4/4, deployed to testnet, reloaded in a fresh browser in
+  E2E); FLOW payroll to unregistered teammates now issues a FLOW claim link instead
+  of being rejected; split payout became automatic (Horizon watcher, processed IDs
+  stored on-chain so two browsers cannot double-split); reputation and analytics
+  module breakdown recomputed purely from on-chain operations + escrow contracts,
+  browser activity log deleted; visual pass over every panel (address truncation,
+  mobile bottom-nav clearance, stale copy).
