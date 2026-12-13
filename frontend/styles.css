@@ -383,3 +383,53 @@ footer{padding-bottom:8px}
   padding:8px 4px 2px;line-height:1.3}
 #receive-out{margin-top:14px}
 @media (max-width:860px){.account.hero>div:last-child{margin-left:0}}
+
+/* Bug-fix round: visual audit (payslip overflow, hero mobile height,
+   toast, dark hardcoded surfaces, contrast, sidebar reach, ring). */
+figure{margin:0}
+.cards>*{min-width:0}
+.slip{overflow-wrap:anywhere;font-size:.85rem}
+.slip pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.toast{border-radius:22px;max-width:min(420px,calc(100vw - 32px));
+  overflow-wrap:anywhere;text-align:center}
+.side-inner{max-height:calc(100vh - 52px);overflow-y:auto;scrollbar-width:thin}
+.card h3{margin-top:0}
+.proof{grid-template-columns:repeat(2,1fr)}
+.stat{display:flex;flex-direction:column;justify-content:center}
+.bar-val{white-space:nowrap}
+.bar-row{grid-template-columns:96px 1fr 118px}
+.qr canvas{max-width:200px;height:auto}
+.linkbox{align-items:flex-start}
+.btn,.primary-chip,.theme-row button[aria-pressed="true"],.avatar,
+nav.tabs button[aria-selected="true"] .ico{color:#3a2408}
+.card{transition:transform .25s ease,box-shadow .25s ease,
+  background-color .4s ease,border-color .4s ease}
+.tour-card{max-height:calc(100vh - 130px);overflow-y:auto}
+html[data-theme="dark"]{color-scheme:dark}
+html[data-theme="dark"] .panel,html[data-theme="dark"] .account,
+html[data-theme="dark"] .card,html[data-theme="dark"] .cmdk{
+  border-color:rgba(240,200,140,.22)}
+html[data-theme="dark"] .empty{background:rgba(20,14,9,.45);color:var(--muted)}
+html[data-theme="dark"] .slip{background:rgba(20,14,9,.5);color:var(--ink)}
+html[data-theme="dark"] .net{color:#f0c46a}
+html[data-theme="dark"] .bar-track,html[data-theme="dark"] .ms-progress{
+  background:rgba(240,200,140,.16)}
+html[data-theme="dark"] .skeleton{background:linear-gradient(100deg,
+  rgba(240,200,140,.10),rgba(240,200,140,.22),rgba(240,200,140,.10))}
+html[data-theme="dark"] .out.ok{background:rgba(46,125,79,.22);color:#b9e8c9}
+html[data-theme="dark"] .out.err{background:rgba(179,64,46,.25);color:#f6c4b8}
+html[data-theme="dark"] .pill{background:rgba(240,200,140,.18);color:#f0c46a}
+html[data-theme="dark"] .pill.warn{background:rgba(240,196,106,.22);color:#f0c46a}
+html[data-theme="dark"] .pill.bad{background:rgba(240,149,127,.22);color:#f0957f}
+@media (max-width:860px){
+  .account.hero>.who-line{flex:none}
+  .proof{grid-template-columns:1fr}
+  .account{padding:18px}
+  .brand-sub{display:none}
+  .bar-row{grid-template-columns:76px 1fr 92px}
+  .score-ring{width:104px;height:104px}
+  nav.tabs button{font-size:.68rem}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}

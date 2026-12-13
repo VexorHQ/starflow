@@ -61,8 +61,16 @@ function jump(name) {
 function openCmdk() { backdrop.classList.add("open"); input.value = ""; renderCmdk(); input.focus(); }
 input.addEventListener("input", () => renderCmdk(input.value));
 input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") list.querySelector("button[data-panel]")?.click();
+  const items = [...list.querySelectorAll("button[data-panel]")];
+  const cur = items.findIndex((b) => b.classList.contains("sel"));
+  if (e.key === "Enter") items[Math.max(0, cur)]?.click();
   if (e.key === "Escape") backdrop.classList.remove("open");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const next = Math.min(items.length - 1, Math.max(0,
+      cur + (e.key === "ArrowDown" ? 1 : -1)));
+    items.forEach((b, i) => b.classList.toggle("sel", i === next));
+  }
 });
 backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.classList.remove("open"); });
 document.addEventListener("keydown", (e) => {
@@ -70,7 +78,7 @@ document.addEventListener("keydown", (e) => {
 });
 const hint = document.createElement("div");
 hint.innerHTML = `Jump anywhere <kbd>Ctrl</kbd>+<kbd>K</kbd>`;
-hint.style.cssText = "margin-top:10px;font-size:.8rem;color:#9db4d2";
+hint.style.cssText = "margin-top:10px;font-size:.8rem;color:var(--muted,#7a6a55)";
 document.getElementById("scheduler-status")?.after(hint);
 
 // Round 8, same reference shelf: motion-primitives magnetic primary
@@ -110,13 +118,8 @@ if (!reduced) {
     requestAnimationFrame(drift);
   })(0);
 }
-// View Transitions for panel switches where the browser supports it.
-document.querySelectorAll("nav.tabs button").forEach((b) => {
-  b.addEventListener("click", () => {
-    if (document.startViewTransition && !reduced)
-      document.startViewTransition(() => {});
-  });
-});
+// (No empty view-transition: the panel switch already happened in
+// app.js by the time this handler runs, so it only caused a flash.)
 
 // Round 9: 60-second judge tour — walks every module, highlights live UI.
 const TOUR=[
@@ -138,7 +141,8 @@ document.getElementById("start-tour")?.addEventListener("click",()=>{
   card.innerHTML=`<h2>${title}</h2><p>${body}</p><div class="tour-row"><span class="tour-dots">${TOUR.map((_,j)=>`<i class="${j===i?"on":""}"></i>`).join("")}</span><span><button class="chip-btn" data-t="end">End</button> <button class="btn" data-t="next">${i===TOUR.length-1?"Finish":"Next"} →</button></span></div>`;
   card.querySelector('[data-t="next"]').onclick=()=>{i++; i<TOUR.length?render():end();};
   card.querySelector('[data-t="end"]').onclick=end;
-  card.querySelector('[data-t="next"]').focus();};
+  card.querySelector('[data-t="next"]').focus();
+  card.onkeydown=(e)=>{if(e.key==="Escape")end();};};
  const end=()=>{card.remove();document.querySelectorAll(".tour-glow").forEach(e=>e.classList.remove("tour-glow"));};
  render();
 });

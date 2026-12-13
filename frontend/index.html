@@ -22,15 +22,15 @@
   <p class="brand"><span class="star">✦</span> Starflow</p>
   <p class="brand-sub">Money that moves to people, not addresses.</p>
   <nav class="tabs" role="tablist" aria-label="Starflow modules">
-    <button role="tab" aria-selected="true" data-panel="home"><span class="ico">⌂</span>Home</button>
-    <button role="tab" aria-selected="false" data-panel="pay"><span class="ico">➤</span>Pay</button>
-    <button role="tab" aria-selected="false" data-panel="payroll"><span class="ico">☰</span>Payroll</button>
-    <button role="tab" aria-selected="false" data-panel="escrow"><span class="ico">⚖</span>Escrow</button>
-    <button role="tab" aria-selected="false" data-panel="creator"><span class="ico">★</span>Creator</button>
-    <button role="tab" aria-selected="false" data-panel="reputation"><span class="ico">✦</span>Reputation</button>
-    <button role="tab" aria-selected="false" data-panel="analytics"><span class="ico">▥</span>Analytics</button>
-    <button role="tab" aria-selected="false" data-panel="history"><span class="ico">↺</span>History</button>
-    <button role="tab" aria-selected="false" data-panel="settings"><span class="ico">⚙</span>Settings</button>
+    <button role="tab" aria-selected="true" data-panel="home" aria-controls="panel-home" id="tab-home"><span class="ico">⌂</span>Home</button>
+    <button role="tab" aria-selected="false" data-panel="pay" aria-controls="panel-pay" id="tab-pay"><span class="ico">➤</span>Pay</button>
+    <button role="tab" aria-selected="false" data-panel="payroll" aria-controls="panel-payroll" id="tab-payroll"><span class="ico">☰</span>Payroll</button>
+    <button role="tab" aria-selected="false" data-panel="escrow" aria-controls="panel-escrow" id="tab-escrow"><span class="ico">⚖</span>Escrow</button>
+    <button role="tab" aria-selected="false" data-panel="creator" aria-controls="panel-creator" id="tab-creator"><span class="ico">★</span>Creator</button>
+    <button role="tab" aria-selected="false" data-panel="reputation" aria-controls="panel-reputation" id="tab-reputation"><span class="ico">✦</span>Reputation</button>
+    <button role="tab" aria-selected="false" data-panel="analytics" aria-controls="panel-analytics" id="tab-analytics"><span class="ico">▥</span>Analytics</button>
+    <button role="tab" aria-selected="false" data-panel="history" aria-controls="panel-history" id="tab-history"><span class="ico">↺</span>History</button>
+    <button role="tab" aria-selected="false" data-panel="settings" aria-controls="panel-settings" id="tab-settings"><span class="ico">⚙</span>Settings</button>
   </nav>
   <div class="side-foot">
     <span class="net">Stellar testnet · demo funds only</span>
@@ -42,7 +42,7 @@
 </div></aside>
 
 <main id="main" tabindex="-1">
-  <section class="panel active" id="panel-home">
+  <section class="panel active" id="panel-home" role="tabpanel" aria-labelledby="tab-home">
   <div class="page-head">
     <h1>Send money to a username</h1>
     <p class="tagline">The person on the other end needs no wallet, no crypto, and no gas — just a link.</p>
@@ -77,7 +77,7 @@
   <div class="account" id="onboard" style="margin-top:14px">
     <div style="flex:1;min-width:240px" id="onboard-form">
       <label for="username" style="margin-top:0">Your Starflow username</label>
-      <input id="username" placeholder="e.g. maya" autocomplete="off">
+      <input id="username" placeholder="e.g. maya" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20">
       <div id="saved-accounts"></div>
     </div>
     <button class="btn" id="create-account">Create my account</button>
@@ -114,7 +114,7 @@
       <div class="who"><b>Money is waiting for you.</b> Pick your username and claim it —
         your account is created for you, sponsored, with no gas to buy.</div>
       <label for="claim-username">Your Starflow username</label>
-      <input id="claim-username" placeholder="e.g. maya" autocomplete="off">
+      <input id="claim-username" placeholder="e.g. maya" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20">
     </div>
     <button class="btn" id="claim-btn">Claim my money</button>
     <div class="out" id="claim-out" style="flex-basis:100%"></div>
@@ -126,21 +126,21 @@
       <p class="sub" style="margin-top:8px">Paying sends real testnet XLM from your Starflow account.
         No account yet? Create one above first — it is sponsored, no gas needed.</p>
     </div>
-    <div><label for="request-open-amount" id="request-open-label" style="display:none">Amount (XLM)</label><input id="request-open-amount" type="number" min="0" step="any" placeholder="10" style="display:none"></div>
+    <div><label for="request-open-amount" id="request-open-label" style="display:none">Amount (XLM)</label><input id="request-open-amount" type="number" min="0.0000001" step="any" inputmode="decimal" placeholder="10" style="display:none"></div>
     <button class="btn" id="request-pay-btn">Pay this request</button>
     <div class="out" id="request-pay-out" style="flex-basis:100%"></div>
   </div>
 
   </section>
 
-  <section class="panel" id="panel-pay">
+  <section class="panel" id="panel-pay" role="tabpanel" aria-labelledby="tab-pay">
     <h2>Pay anyone by username</h2>
     <p class="lede">If they already have a Starflow username, the money lands in their account.
       If not, Starflow locks it in a claimable balance and gives you a link (with a QR code) —
       they tap it, pick a username, and the money is theirs. No address ever changes hands.</p>
     <div class="row">
       <div><label for="pay-to">Username</label><input id="pay-to" placeholder="maya"></div>
-      <div><label for="pay-amount">Amount (XLM)</label><input id="pay-amount" type="number" min="0" step="0.1" value="10"></div>
+      <div><label for="pay-amount">Amount (XLM)</label><input id="pay-amount" type="number" min="0.0000001" step="any" inputmode="decimal" value="10"></div>
     </div>
     <label for="pay-expiry">If they have no account yet, claim link expires</label>
     <select id="pay-expiry" style="max-width:280px">
@@ -166,7 +166,7 @@
     <p class="sub">Create a payment-request link (and QR) for an amount you are owed.
       Whoever opens it can pay you from their Starflow account in one tap.</p>
     <div class="row">
-      <div><label for="request-amount">Amount (XLM)</label><input id="request-amount" type="number" min="0" step="0.1" value="5"></div>
+      <div><label for="request-amount">Amount (XLM)</label><input id="request-amount" type="number" min="0.0000001" step="any" inputmode="decimal" value="5"></div>
       <div><label for="request-note">Note (optional)</label><input id="request-note" placeholder="e.g. lunch split"></div>
     </div>
     <button class="btn secondary" id="request-create" type="button">Create request link</button>
@@ -178,7 +178,7 @@
       Schedules live on-chain in your Starflow profile; each run is a real testnet transaction.</p>
     <div class="row3">
       <div><label for="rec-to">Username</label><input id="rec-to" placeholder="maya"></div>
-      <div><label for="rec-amount">Amount (XLM)</label><input id="rec-amount" type="number" min="0" step="0.1" value="5"></div>
+      <div><label for="rec-amount">Amount (XLM)</label><input id="rec-amount" type="number" min="0.0000001" step="any" inputmode="decimal" value="5"></div>
       <div><label for="rec-every">Every</label>
         <select id="rec-every">
           <option value="60000">1 minute (demo)</option>
@@ -193,7 +193,7 @@
     <div class="cards" id="rec-list"></div>
   </section>
 
-  <section class="panel" id="panel-payroll">
+  <section class="panel" id="panel-payroll" role="tabpanel" aria-labelledby="tab-payroll">
     <h2>Payroll for a borderless team</h2>
     <p class="lede">One transaction pays the whole team. Each person gets a claimable balance,
       so nobody needs an account, a trustline, or gas before payday.
@@ -232,16 +232,16 @@ lucia, 25</textarea>
     <div id="payroll-batch-list"></div>
   </section>
 
-  <section class="panel" id="panel-escrow">
+  <section class="panel" id="panel-escrow" role="tabpanel" aria-labelledby="tab-escrow">
     <h2>Escrow that neither side has to trust</h2>
     <p class="lede">Funds lock in the Starflow Soroban contract on Stellar testnet.
       Release them when the work is done, or refund yourself after the deadline.</p>
     <div class="row">
       <div><label for="escrow-to">Freelancer username</label><input id="escrow-to" placeholder="kenji"></div>
-      <div><label for="escrow-amount">Amount (XLM)</label><input id="escrow-amount" type="number" min="0" step="0.1" value="50"></div>
+      <div><label for="escrow-amount">Amount (XLM)</label><input id="escrow-amount" type="number" min="0.0000001" step="any" inputmode="decimal" value="50"></div>
     </div>
     <label for="escrow-days">Refund unlocks after (days)</label>
-    <input id="escrow-days" type="number" min="1" value="7" style="max-width:160px">
+    <input id="escrow-days" type="number" min="1" max="365" value="7" style="max-width:160px">
     <button class="btn" id="escrow-create">Lock escrow</button>
     <div class="out" id="escrow-out"></div>
     <div class="row" style="margin-top:10px">
@@ -265,7 +265,7 @@ lucia, 25</textarea>
       <div><label for="ms-amounts">Milestone amounts (XLM, comma-separated)</label>
         <input id="ms-amounts" placeholder="20, 30, 50" value="20, 30"></div>
       <div><label for="ms-days">Refund unlocks after (days)</label>
-        <input id="ms-days" type="number" min="1" value="14"></div>
+        <input id="ms-days" type="number" min="1" max="365" value="14"></div>
     </div>
     <button class="btn" id="ms-create" type="button">Lock milestone escrow</button>
     <div class="out" id="ms-out"></div>
@@ -290,16 +290,16 @@ lucia, 25</textarea>
     <div class="cards" id="ms-list"></div>
   </section>
 
-  <section class="panel" id="panel-creator">
+  <section class="panel" id="panel-creator" role="tabpanel" aria-labelledby="tab-creator">
     <h2>Tip a creator in the asset they want</h2>
     <p class="lede">You pay in XLM; Stellar's path payment converts along the way, so the
       creator receives the asset they actually hold. The quote comes from the live
       testnet order book before you confirm.</p>
     <div class="row3">
       <div><label for="tip-to">Creator username</label><input id="tip-to" placeholder="lucia"></div>
-      <div><label for="tip-amount">Tip (you pay XLM)</label><input id="tip-amount" type="number" min="0" step="0.1" value="5"></div>
+      <div><label for="tip-amount">Tip (you pay XLM)</label><input id="tip-amount" type="number" min="0.0000001" step="any" inputmode="decimal" value="5"></div>
       <div><label for="tip-asset">Creator receives</label>
-        <select id="tip-asset"><option value="USDC" selected>USDC (real testnet asset, path payment)</option><option value="FLOW">FLOW (demo asset)</option><option value="XLM">XLM</option></select></div>
+        <select id="tip-asset"><option value="USDC" selected>USDC (path payment)</option><option value="FLOW">FLOW (demo)</option><option value="XLM">XLM</option></select></div>
     </div>
     <button class="btn" id="tip-send">Send tip</button>
     <div class="out" id="tip-out"></div>
@@ -309,7 +309,7 @@ lucia, 25</textarea>
       paid immediately, then the subscription renews on schedule from their browser.</p>
     <div class="row3">
       <div><label for="tier-name">Tier name</label><input id="tier-name" placeholder="e.g. Supporter"></div>
-      <div><label for="tier-price">Price (XLM / period)</label><input id="tier-price" type="number" min="0" step="0.1" value="5"></div>
+      <div><label for="tier-price">Price (XLM / period)</label><input id="tier-price" type="number" min="0.0000001" step="any" inputmode="decimal" value="5"></div>
       <div><label for="tier-perks">Perks</label><input id="tier-perks" placeholder="e.g. early videos"></div>
     </div>
     <button class="btn secondary" id="tier-create" type="button">Create my tier</button>
@@ -320,7 +320,7 @@ lucia, 25</textarea>
     <div class="row3">
       <div><label for="sub-to">Creator username</label><input id="sub-to" placeholder="lucia"></div>
       <div><label for="sub-tier">Tier name</label><input id="sub-tier" placeholder="Supporter"></div>
-      <div><label for="sub-price">Price (XLM / period)</label><input id="sub-price" type="number" min="0" step="0.1" value="5"></div>
+      <div><label for="sub-price">Price (XLM / period)</label><input id="sub-price" type="number" min="0.0000001" step="any" inputmode="decimal" value="5"></div>
     </div>
     <label for="sub-every">Renews every</label>
     <select id="sub-every" style="max-width:260px">
@@ -351,7 +351,7 @@ lucia, 25</textarea>
     <button class="btn secondary" id="creator-analytics-load" type="button">Load creator analytics</button>
   </section>
 
-  <section class="panel" id="panel-reputation">
+  <section class="panel" id="panel-reputation" role="tabpanel" aria-labelledby="tab-reputation">
     <h2>Reputation, earned across Starflow</h2>
     <p class="lede">One score from everything you finish on Starflow — payments sent, payrolls run,
       escrows completed, tips and subscriptions. It is computed entirely from on-chain data —
@@ -361,7 +361,7 @@ lucia, 25</textarea>
     <div class="out" id="reputation-out"></div>
   </section>
 
-  <section class="panel" id="panel-analytics">
+  <section class="panel" id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics">
     <h2>Analytics</h2>
     <p class="lede">Money in, money out, and where it moved — read from Horizon for your account,
       with the per-module breakdown classified from the on-chain operations themselves.</p>
@@ -370,7 +370,7 @@ lucia, 25</textarea>
     <div class="out" id="analytics-out"></div>
   </section>
 
-  <section class="panel" id="panel-history">
+  <section class="panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history">
     <h2>History, in names</h2>
     <p class="lede">Every movement on your account, read from Horizon. People show up as
       usernames, not 56-character addresses.</p>
@@ -380,7 +380,7 @@ lucia, 25</textarea>
   </section>
 
 
-  <section class="panel" id="panel-settings">
+  <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
     <h2>Settings</h2>
     <p class="lede">Your account, security, appearance and network — in one place.</p>
     <div class="grid">

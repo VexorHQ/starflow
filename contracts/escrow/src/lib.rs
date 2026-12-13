@@ -51,6 +51,7 @@ impl StarflowEscrow {
     ) -> u64 {
         depositor.require_auth();
         assert!(amount > 0, "amount must be positive");
+        assert!(beneficiary != depositor, "beneficiary must differ from depositor");
         assert!(deadline > env.ledger().timestamp(), "deadline in the past");
 
         let id: u64 = env.storage().instance().get(&DataKey::NextId).unwrap_or(0);

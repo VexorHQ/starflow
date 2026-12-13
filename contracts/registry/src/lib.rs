@@ -28,6 +28,14 @@ impl StarflowRegistry {
         owner.require_auth();
         let len = username.len();
         assert!((3..=20).contains(&len), "username must be 3-20 characters");
+        // Same charset every client enforces, so "Maya" and "maya"
+        // can never become two different on-chain people.
+        for b in username.to_bytes().iter() {
+            assert!(
+                b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_',
+                "username must be lowercase letters, numbers or underscores"
+            );
+        }
         assert!(
             !env.storage().persistent().has(&DataKey::Name(username.clone())),
             "username taken"
@@ -105,5 +113,21 @@ mod test {
         let (env, client) = setup();
         let owner = Address::generate(&env);
         client.register(&String::from_str(&env, "ab"), &owner);
+    }
+
+    #[test]
+    #[should_panic(expected = "lowercase letters")]
+    fn uppercase_name_fails() {
+        let (env, client) = setup();
+        let owner = Address::generate(&env);
+        client.register(&String::from_str(&env, "Maya"), &owner);
+    }
+
+    #[test]
+    #[should_panic(expected = "lowercase letters")]
+    fn punctuation_name_fails() {
+        let (env, client) = setup();
+        let owner = Address::generate(&env);
+        client.register(&String::from_str(&env, "maya!"), &owner);
     }
 }

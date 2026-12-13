@@ -79,6 +79,8 @@ impl StarflowEscrowV2 {
     ) -> u64 {
         depositor.require_auth();
         assert!(!milestones.is_empty(), "need at least one milestone");
+        assert!(beneficiary != depositor, "beneficiary must differ from depositor");
+        assert!(arbiter != depositor && arbiter != beneficiary, "arbiter must be a third party");
         assert!(milestones.len() <= 12, "too many milestones");
         assert!(deadline > env.ledger().timestamp(), "deadline in the past");
         let mut total: i128 = 0;

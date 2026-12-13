@@ -6,7 +6,7 @@ export default async (req, res) => {
     if (!sponsor) throw new Error("Sponsor not configured");
     const { publicKey, seedXlm = 0 } = req.body || {};
     if (!S.StrKey.isValidEd25519PublicKey(publicKey)) throw new Error("Invalid public key");
-    const seed = Math.min(Math.max(Number(seedXlm) || 0, 0), 100);
+    const seed = Number(seedXlm) === 100 ? 100 : 0; // only the two demo seeds
     try { await horizon.loadAccount(publicKey); return res.json({ exists: true }); } catch {}
     const account = await horizon.loadAccount(sponsor.publicKey());
     const b = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET })

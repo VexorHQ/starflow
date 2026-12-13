@@ -12,12 +12,12 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
-import { extname, join } from "node:path";
+import { extname, join, normalize, sep } from "node:path";
 import * as S from "@stellar/stellar-sdk";
 
 const root = new URL("../frontend/", import.meta.url).pathname;
 const repoRoot = new URL("../", import.meta.url).pathname;
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
 const horizon = new S.Horizon.Server("https://horizon-testnet.stellar.org");
 
 const envText = existsSync(join(repoRoot, ".env.local"))
@@ -33,8 +33,12 @@ function json(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 async function body(req) {
-  const chunks = [];
-  for await (const c of req) chunks.push(c);
+  const chunks = []; let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > 1_000_000) throw new Error("Request body too large");
+    chunks.push(c);
+  }
   return JSON.parse(Buffer.concat(chunks).toString() || "{}");
 }
 
@@ -44,7 +48,7 @@ async function body(req) {
 async function onboard({ publicKey, seedXlm = 0 }) {
   if (!sponsor) throw new Error("Sponsor not configured; run scripts/setup-asset.mjs");
   if (!S.StrKey.isValidEd25519PublicKey(publicKey)) throw new Error("Invalid public key");
-  const seed = Math.min(Math.max(Number(seedXlm) || 0, 0), 100);
+  const seed = Number(seedXlm) === 100 ? 100 : 0;
   try {
     await horizon.loadAccount(publicKey);
     return { exists: true };
@@ -78,8 +82,10 @@ async function onboard({ publicKey, seedXlm = 0 }) {
 async function feebump({ xdr }) {
   if (!sponsor) throw new Error("Sponsor not configured; run scripts/setup-asset.mjs");
   const inner = S.TransactionBuilder.fromXDR(xdr, S.Networks.TESTNET);
+  if (inner.source === sponsor.publicKey()) throw new Error("Sponsor cannot fee-bump itself");
+  if (Number(inner.fee) > 2000000) throw new Error("Inner fee too high to sponsor");
   const bump = S.TransactionBuilder.buildFeeBumpTransaction(
-    sponsor, String(Number(inner.fee) * 3 + 5000000), inner, S.Networks.TESTNET);
+    sponsor, String(Number(inner.fee) + 1000000), inner, S.Networks.TESTNET);
   bump.sign(sponsor);
   const res = await horizon.submitTransaction(bump);
   return { hash: res.hash, feePayer: sponsor.publicKey() };
@@ -97,6 +103,7 @@ createServer(async (req, res) => {
         registryContract: deployment.registry?.contractId || null,
         profileContract: deployment.profile?.contractId || null,
         flowAsset: asset?.flowAsset || null,
+        usdcAsset: asset?.usdcAsset || null,
       });
     }
     if (path === "/api/onboard" && req.method === "POST") {
@@ -133,8 +140,12 @@ createServer(async (req, res) => {
       });
       return res.end(Buffer.from(await upstream.arrayBuffer()));
     }
-    const file = path === "/" ? "index.html" : path.slice(1);
-    const data = await readFile(join(root, file));
+    const file = path === "/" ? "index.html" : decodeURIComponent(path.slice(1));
+    const full = normalize(join(root, file));
+    const rootNorm = normalize(root).replace(/\/$/, "");
+    if (!full.startsWith(rootNorm + sep))
+      return json(res, 403, { error: "Forbidden" });
+    const data = await readFile(full);
     res.writeHead(200, { "content-type": types[extname(file)] || "text/plain" });
     res.end(data);
   } catch (e) {
