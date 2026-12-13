@@ -1,0 +1,51 @@
+{
+  "alice": "e2e_alice_e75c3",
+  "bob": "e2e_bob_e75c3",
+  "carol": "e2e_carol_e75c3",
+  "steps": [
+    {
+      "step": "onboard sponsored",
+      "detail": "Welcome, @e2e_alice_e75c3. Your account was sponsored into existence \u2014 reserves and fees covered, 100 testnet XLM seeded, username registere"
+    },
+    {
+      "step": "balance seeded",
+      "detail": "100.00"
+    },
+    {
+      "step": "pay claimable",
+      "detail": "http://localhost:4173/#claim=\u2026"
+    },
+    {
+      "step": "claim redeemed",
+      "detail": "Claimed 25 XLM, @e2e_bob_e75c3. Your account was sponsored into existence and the claim fee was covered \u2014 you never needed gas. Claim transa"
+    },
+    {
+      "step": "screenshot-claim.png",
+      "detail": ""
+    },
+    {
+      "step": "tip XLM->FLOW",
+      "detail": "Tipped @e2e_alice_e75c3: paid 5 XLM, creator receives \u224810.0000000 FLOW via path payment. View transaction"
+    },
+    {
+      "step": "payroll",
+      "detail": "Payroll done: 2 people, 20 XLM, one transaction, fee sponsored. View transactionClaim link for @e2e_carol_e75c3:http://localhost:4173/#claim=\u2026"
+    },
+    {
+      "step": "escrow create",
+      "detail": "id=1 Escrow #1 locked: 10 XLM for @e2e_bob_e75c3, refund unlocks in 7 days. View transaction"
+    },
+    {
+      "step": "escrow release",
+      "detail": "Released escrow #1. View transaction"
+    },
+    {
+      "step": "history",
+      "detail": "invoke_host_functioninvoke_host_functionSent to @e2e_bob_e75c3 \u221210.00 XLMReceived from @e2e_bob_e75c3 +10.00 FLOWReceived from GBSWPQ\u2026K2M3 +100.00 XLMAccount created (sponsored)0.0000000 XLM"
+    },
+    {
+      "step": "screenshot-dashboard.png",
+      "detail": ""
+    }
+  ]
+}

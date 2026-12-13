@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starflow — money that moves to people, not addresses</title>
+<style>
+  :root{
+    --ink:#10233f; --ink-soft:#42597a; --sky:#eef2f7; --paper:#fbfcfe;
+    --amber:#e8a33d; --amber-deep:#b97a1e; --teal:#177e70; --line:#d5deea;
+    --bad:#b3382e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;background:var(--sky);color:var(--ink)}
+  header{background:var(--ink);color:#fff;padding:28px 20px 22px}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 4px}
+  h1{font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:2.3rem;margin:0;letter-spacing:.01em}
+  h1 .star{color:var(--amber)}
+  .tagline{color:#b9c9de;margin:6px 0 0;font-size:1.02rem;max-width:34em;line-height:1.45}
+  .net{display:inline-block;margin-top:14px;border:1px solid #35507a;border-radius:999px;padding:3px 12px;font-size:.82rem;color:#cfe0f4}
+  main{max-width:1060px;margin:0 auto;padding:22px 20px 60px}
+  .account{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-wrap:wrap;gap:18px;align-items:end;justify-content:space-between}
+  .who{font-size:.9rem;color:var(--ink-soft)}
+  .who b{color:var(--ink);font-size:1.15rem}
+  .balance{font-family:Georgia,serif;font-size:2rem;line-height:1}
+  .balance small{font-size:.95rem;color:var(--ink-soft)}
+  .addr{font-family:ui-monospace,Menlo,monospace;font-size:.74rem;color:var(--ink-soft);word-break:break-all}
+  nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 0}
+  nav.tabs button{border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);
+    padding:9px 18px;border-radius:999px;font-size:.95rem;cursor:pointer;font-family:inherit}
+  nav.tabs button[aria-selected="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  nav.tabs button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  section.panel{display:none;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:14px}
+  section.panel.active{display:block}
+  h2{font-family:Georgia,serif;font-weight:500;margin:0 0 6px;font-size:1.45rem}
+  .lede{color:var(--ink-soft);margin:0 0 18px;line-height:1.5;max-width:44em}
+  label{display:block;font-size:.86rem;color:var(--ink-soft);margin:14px 0 5px}
+  input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;
+    font:inherit;font-size:.98rem;background:#fff;color:var(--ink)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:640px){.row{grid-template-columns:1fr}}
+  .btn{margin-top:18px;background:var(--amber);color:#241703;border:none;border-radius:9px;
+    padding:11px 22px;font:inherit;font-weight:600;cursor:pointer}
+  .btn:hover{background:#f0b356}
+  .btn.secondary{background:var(--ink);color:#fff}
+  .btn:disabled{opacity:.55;cursor:wait}
+  .out{margin-top:16px;font-size:.92rem;line-height:1.55;word-break:break-word}
+  .out:empty{display:none}
+  .out.ok{border-left:3px solid var(--teal);padding-left:12px}
+  .out.err{border-left:3px solid var(--bad);padding-left:12px;color:var(--bad)}
+  .out a{color:var(--amber-deep)}
+  .claimlink{background:var(--sky);border:1px dashed var(--line);border-radius:9px;padding:10px 12px;
+    font-family:ui-monospace,Menlo,monospace;font-size:.78rem;word-break:break-all;margin-top:8px}
+  ul.history{list-style:none;margin:0;padding:0}
+  ul.history li{display:flex;justify-content:space-between;gap:14px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:.94rem}
+  ul.history li:last-child{border-bottom:none}
+  .muted{color:var(--ink-soft)}
+  footer{max-width:1060px;margin:0 auto;padding:0 20px 40px;color:var(--ink-soft);font-size:.86rem;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><span class="star">✦</span> Starflow</h1>
+    <p class="tagline">Send money to a username. The person on the other end needs no wallet,
+      no crypto, and no gas — just a link.</p>
+    <span class="net">Stellar testnet · demo funds only</span>
+  </div>
+</header>
+
+<main>
+  <div class="account">
+    <div>
+      <div class="who" id="who">No account yet — pick a username to begin.</div>
+      <div class="addr" id="addr"></div>
+    </div>
+    <div>
+      <div class="balance"><span id="balance">—</span> <small>XLM</small></div>
+      <div class="who" id="other-balances"></div>
+    </div>
+  </div>
+
+  <div class="account" id="onboard" style="margin-top:14px">
+    <div style="flex:1;min-width:240px">
+      <label for="username" style="margin-top:0">Your Starflow username</label>
+      <input id="username" placeholder="e.g. maya" autocomplete="off">
+    </div>
+    <button class="btn" id="create-account">Create my account</button>
+    <div class="out" id="onboard-out" style="flex-basis:100%"></div>
+  </div>
+
+
+  <div class="account" id="claim-panel" style="margin-top:14px;display:none">
+    <div style="flex:1;min-width:240px">
+      <div class="who"><b>Money is waiting for you.</b> Pick your username and claim it —
+        your account is created for you, sponsored, with no gas to buy.</div>
+      <label for="claim-username">Your Starflow username</label>
+      <input id="claim-username" placeholder="e.g. maya" autocomplete="off">
+    </div>
+    <button class="btn" id="claim-btn">Claim my money</button>
+    <div class="out" id="claim-out" style="flex-basis:100%"></div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-panel="pay">Pay</button>
+    <button role="tab" aria-selected="false" data-panel="payroll">Payroll</button>
+    <button role="tab" aria-selected="false" data-panel="escrow">Escrow</button>
+    <button role="tab" aria-selected="false" data-panel="creator">Creator</button>
+    <button role="tab" aria-selected="false" data-panel="history">History</button>
+  </nav>
+
+  <section class="panel active" id="panel-pay">
+    <h2>Pay anyone by username</h2>
+    <p class="lede">If they already have a Starflow username, the money lands in their account.
+      If not, Starflow locks it in a claimable balance and gives you a link — they tap it,
+      pick a username, and the money is theirs. No address ever changes hands.</p>
+    <div class="row">
+      <div><label for="pay-to">Username</label><input id="pay-to" placeholder="maya"></div>
+      <div><label for="pay-amount">Amount (XLM)</label><input id="pay-amount" type="number" min="0" step="0.1" value="10"></div>
+    </div>
+    <button class="btn" id="pay-send">Send payment</button>
+    <div class="out" id="pay-out"></div>
+  </section>
+
+  <section class="panel" id="panel-payroll">
+    <h2>Payroll for a borderless team</h2>
+    <p class="lede">One transaction pays the whole team. Each person gets a claimable balance,
+      so nobody needs an account, a trustline, or gas before payday.</p>
+    <label for="payroll-list">One person per line: username, amount</label>
+    <textarea id="payroll-list" rows="4">maya, 25
+kenji, 25
+lucia, 25</textarea>
+    <button class="btn" id="payroll-send">Run payroll</button>
+    <div class="out" id="payroll-out"></div>
+  </section>
+
+  <section class="panel" id="panel-escrow">
+    <h2>Escrow that neither side has to trust</h2>
+    <p class="lede">Funds lock in the Starflow Soroban contract on Stellar testnet.
+      Release them when the work is done, or refund yourself after the deadline.</p>
+    <div class="row">
+      <div><label for="escrow-to">Freelancer username</label><input id="escrow-to" placeholder="kenji"></div>
+      <div><label for="escrow-amount">Amount (XLM)</label><input id="escrow-amount" type="number" min="0" step="0.1" value="50"></div>
+    </div>
+    <label for="escrow-days">Refund unlocks after (days)</label>
+    <input id="escrow-days" type="number" min="1" value="7" style="max-width:160px">
+    <button class="btn" id="escrow-create">Lock escrow</button>
+    <div class="out" id="escrow-out"></div>
+    <div class="row" style="margin-top:10px">
+      <div><label for="escrow-id">Escrow ID</label><input id="escrow-id" type="number" min="0" placeholder="0"></div>
+      <div style="align-self:end">
+        <button class="btn secondary" id="escrow-release">Release to freelancer</button>
+        <button class="btn secondary" id="escrow-refund">Refund me</button>
+      </div>
+    </div>
+    <div class="out" id="escrow-action-out"></div>
+  </section>
+
+  <section class="panel" id="panel-creator">
+    <h2>Tip a creator in the asset they want</h2>
+    <p class="lede">You pay in XLM; Stellar's path payment converts along the way, so the
+      creator receives the asset they actually hold. The quote comes from the live
+      testnet order book before you confirm.</p>
+    <div class="row">
+      <div><label for="tip-to">Creator username</label><input id="tip-to" placeholder="lucia"></div>
+      <div><label for="tip-amount">Tip (you pay XLM)</label><input id="tip-amount" type="number" min="0" step="0.1" value="5"></div>
+      <div><label for="tip-asset">Creator receives</label><select id="tip-asset" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff"><option value="FLOW" selected>FLOW (converted by path payment)</option><option value="XLM">XLM</option></select></div>
+    </div>
+    <button class="btn" id="tip-send">Send tip</button>
+    <div class="out" id="tip-out"></div>
+  </section>
+
+  <section class="panel" id="panel-history">
+    <h2>History, in names</h2>
+    <p class="lede">Every movement on your account, read from Horizon. People show up as
+      usernames, not 56-character addresses.</p>
+    <button class="btn secondary" id="history-load" style="margin-top:0">Refresh history</button>
+    <ul class="history" id="history-list" style="margin-top:14px"></ul>
+    <div class="out" id="history-out"></div>
+  </section>
+</main>
+
+<footer>
+  Starflow is a Stellar Hacks testnet demo with no real value. New accounts are sponsored
+  (reserves + fees) by the Starflow sponsor service; usernames live in the on-chain Soroban
+  registry; escrow funds are held by the Soroban contract, not by Starflow.
+</footer>
+
+<script src="vendor/stellar-sdk.min.js"></script>
+<script type="module">
+const StellarSdk = window.StellarSdk;
+
+// Same-origin proxy (see scripts/serve.mjs); production can point these
+// at Horizon / Soroban RPC directly.
+const HORIZON = location.origin + "/horizon";
+const RPC_URL = location.origin + "/rpc";
+const PASSPHRASE = StellarSdk.Networks.TESTNET;
+const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+
+// Filled from the local sponsor service (/api/config); fallbacks are the
+// round-1/2 testnet deployments in deployment.json / asset.json.
+let CONFIG = {
+  sponsor: "GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3",
+  escrowContract: "CDHTM6JHKHK5OIXFBANMTWQASYX5IBB2C4VPH3TMARJTIBWVODUQ446K",
+  registryContract: "CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF",
+  flowAsset: { code: "FLOW", issuer: "GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3" },
+};
+try {
+  const r = await fetch("/api/config");
+  if (r.ok) CONFIG = { ...CONFIG, ...(await r.json()) };
+} catch { /* static hosting: fallbacks above, sponsor service unavailable */ }
+const FLOW = new StellarSdk.Asset(CONFIG.flowAsset.code, CONFIG.flowAsset.issuer);
+
+const horizon = new StellarSdk.Horizon.Server(HORIZON, { allowHttp: location.protocol === "http:" });
+const rpcServer = new StellarSdk.rpc.Server(RPC_URL, { allowHttp: location.protocol === "http:" });
+const $ = (id) => document.getElementById(id);
+const store = {
+  get users() { return JSON.parse(localStorage.getItem("starflow-users") || "{}"); },
+  set users(v) { localStorage.setItem("starflow-users", JSON.stringify(v)); },
+  get me() { return JSON.parse(localStorage.getItem("starflow-me") || "null"); },
+  set me(v) { localStorage.setItem("starflow-me", JSON.stringify(v)); },
+};
+const explorerTx = (h) => `https://stellar.expert/explorer/testnet/tx/${h}`;
+const errText = (e) =>
+  e.response?.data?.extras?.result_codes?.operations?.join(", ") ||
+  e.response?.data?.extras?.result_codes?.transaction || e.message;
+
+function out(id, html, ok = true) {
+  const el = $(id);
+  el.className = "out " + (ok ? "ok" : "err");
+  el.innerHTML = html;
+}
+function myKeypair() {
+  if (!store.me) throw new Error("Create your account first.");
+  return StellarSdk.Keypair.fromSecret(store.me.secret);
+}
+async function refreshBalance() {
+  if (!store.me) return;
+  $("who").innerHTML = `Signed in as <b>@${store.me.username}</b>`;
+  $("addr").textContent = store.me.publicKey;
+  try {
+    const acct = await horizon.loadAccount(store.me.publicKey);
+    const native = acct.balances.find((b) => b.asset_type === "native");
+    $("balance").textContent = native ? Number(native.balance).toFixed(2) : "0";
+    const others = acct.balances.filter((b) => b.asset_type !== "native");
+    $("other-balances").textContent = others.length
+      ? others.map((b) => `${Number(b.balance).toFixed(2)} ${b.asset_code}`).join(" · ")
+      : "";
+  } catch { $("balance").textContent = "—"; }
+}
+
+// ---- Soroban registry (username <-> address, on-chain) ----
+const resolveCache = {};
+async function simulateCall(contractId, fn, args) {
+  const source = store.me?.publicKey || CONFIG.sponsor;
+  const account = await rpcServer.getAccount(source);
+  const contract = new StellarSdk.Contract(contractId);
+  const tx = new StellarSdk.TransactionBuilder(account, {
+    fee: "1000000", networkPassphrase: PASSPHRASE,
+  }).addOperation(contract.call(fn, ...args)).setTimeout(120).build();
+  const sim = await rpcServer.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return sim;
+}
+async function resolveUsername(username) {
+  if (resolveCache[username]) return resolveCache[username];
+  const sim = await simulateCall(CONFIG.registryContract, "resolve",
+    [StellarSdk.nativeToScVal(username, { type: "string" })]);
+  const addr = StellarSdk.scValToNative(sim.result.retval);
+  if (addr) {
+    resolveCache[username] = addr;
+    const users = store.users; users[username] = addr; store.users = users;
+  }
+  return addr;
+}
+async function usernameOf(address) {
+  const local = Object.entries(store.users).find(([, a]) => a === address);
+  if (local) return "@" + local[0];
+  try {
+    const sim = await simulateCall(CONFIG.registryContract, "username_of",
+      [StellarSdk.nativeToScVal(address, { type: "address" })]);
+    const name = StellarSdk.scValToNative(sim.result.retval);
+    if (name) {
+      const users = store.users; users[name] = address; store.users = users;
+      return "@" + name;
+    }
+  } catch { /* fall through to short address */ }
+  return address.slice(0, 6) + "…" + address.slice(-4);
+}
+
+// Invoke a contract, signed by kp, fees paid by the sponsor fee-bump.
+async function invokeContract(contractId, fn, args, kp = myKeypair()) {
+  const account = await rpcServer.getAccount(kp.publicKey());
+  const contract = new StellarSdk.Contract(contractId);
+  const tx = new StellarSdk.TransactionBuilder(account, {
+    fee: "1000000", networkPassphrase: PASSPHRASE,
+  }).addOperation(contract.call(fn, ...args)).setTimeout(180).build();
+  const sim = await rpcServer.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  const prepared = StellarSdk.rpc.assembleTransaction(tx, sim).build();
+  prepared.sign(kp);
+  const hash = await submitFeeBumped(prepared);
+  return { hash, value: sim.result?.retval };
+}
+
+// Hand a signed transaction to the sponsor service, which wraps it in a
+// fee-bump (sponsor pays) and submits. Falls back to direct submission
+// when the sponsor service is not reachable (static hosting).
+async function submitFeeBumped(tx) {
+  try {
+    const r = await fetch("/api/feebump", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ xdr: tx.toXDR() }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "fee-bump failed");
+    return data.hash;
+  } catch (e) {
+    if (e.message && !/fetch|network/i.test(e.message)) throw e;
+    const res = await horizon.submitTransaction(tx);
+    return res.hash;
+  }
+}
+
+async function buildAndSubmit(ops, kp = myKeypair()) {
+  const account = await horizon.loadAccount(kp.publicKey());
+  const builder = new StellarSdk.TransactionBuilder(account, {
+    fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE,
+  });
+  ops.forEach((op) => builder.addOperation(op));
+  const tx = builder.setTimeout(180).build();
+  tx.sign(kp);
+  return { hash: await submitFeeBumped(tx) };
+}
+
+// Sponsored onboarding: sponsor covers reserves (account + FLOW trustline)
+// and the transaction fee. seedXlm is demo balance from the sponsor so a
+// new sender can transact immediately; claimants get 0 and live off the
+// claimed amount. The new account co-signs and submits.
+async function onboardSponsored(kp, seedXlm) {
+  const r = await fetch("/api/onboard", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ publicKey: kp.publicKey(), seedXlm }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "onboarding failed");
+  if (data.exists) return null;
+  const tx = StellarSdk.TransactionBuilder.fromXDR(data.xdr, PASSPHRASE);
+  tx.sign(kp);
+  const res = await horizon.submitTransaction(tx);
+  return res.hash;
+}
+
+async function registerUsername(username, kp) {
+  return invokeContract(CONFIG.registryContract, "register", [
+    StellarSdk.nativeToScVal(username, { type: "string" }),
+    StellarSdk.nativeToScVal(kp.publicKey(), { type: "address" }),
+  ], kp);
+}
+
+// Tabs
+document.querySelectorAll("nav.tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach((b) => b.setAttribute("aria-selected", "false"));
+    btn.setAttribute("aria-selected", "true");
+    document.querySelectorAll("section.panel").forEach((p) => p.classList.remove("active"));
+    $("panel-" + btn.dataset.panel).classList.add("active");
+  });
+});
+
+// Onboarding: sponsored account + on-chain username, no Friendbot, no gas.
+$("create-account").addEventListener("click", async (ev) => {
+  const username = $("username").value.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    return out("onboard-out", "Usernames are 3–20 letters, numbers or underscores.", false);
+  }
+  ev.target.disabled = true;
+  try {
+    if (await resolveUsername(username)) {
+      return out("onboard-out", `@${username} is already registered on-chain. Pick another.`, false);
+    }
+    const kp = StellarSdk.Keypair.random();
+    out("onboard-out", "Creating your sponsored account on Stellar testnet…");
+    const onboardHash = await onboardSponsored(kp, 100);
+    out("onboard-out", "Registering your username on-chain…");
+    const reg = await registerUsername(username, kp);
+    const users = store.users; users[username] = kp.publicKey(); store.users = users;
+    store.me = { username, publicKey: kp.publicKey(), secret: kp.secret() };
+    out("onboard-out",
+      `Welcome, @${username}. Your account was sponsored into existence — reserves and fees ` +
+      `covered, 100 testnet XLM seeded, username registered on-chain. ` +
+      (onboardHash ? `<a href="${explorerTx(onboardHash)}" target="_blank">Onboarding tx</a> · ` : "") +
+      `<a href="${explorerTx(reg.hash)}" target="_blank">Registry tx</a>`);
+    await refreshBalance();
+  } catch (e) { out("onboard-out", errText(e), false); }
+  ev.target.disabled = false;
+});
+
+// Claim link: the secret in the fragment IS the claimant account. Claiming
+// sponsors that account into existence, registers the chosen username to
+// it, then claims every claimable balance waiting for it — fees sponsored.
+let claimSecret = null;
+$("claim-btn").addEventListener("click", async (ev) => {
+  const username = $("claim-username").value.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    return out("claim-out", "Usernames are 3–20 letters, numbers or underscores.", false);
+  }
+  if (!claimSecret) return out("claim-out", "This claim link is incomplete.", false);
+  ev.target.disabled = true;
+  try {
+    const kp = StellarSdk.Keypair.fromSecret(claimSecret);
+    const takenBy = await resolveUsername(username);
+    if (takenBy && takenBy !== kp.publicKey()) {
+      return out("claim-out", `@${username} is already registered on-chain. Pick another.`, false);
+    }
+    out("claim-out", "Creating your sponsored account…");
+    await onboardSponsored(kp, 0);
+    if (!takenBy) {
+      out("claim-out", "Registering your username on-chain…");
+      await registerUsername(username, kp);
+    }
+    const page = await horizon.claimableBalances().claimant(kp.publicKey()).limit(20).call();
+    if (!page.records.length) {
+      return out("claim-out", "No claimable balance is waiting for this link — it may already have been claimed.", false);
+    }
+    const total = page.records.reduce((s, r) => s + Number(r.amount), 0);
+    const ops = page.records.map((r) =>
+      StellarSdk.Operation.claimClaimableBalance({ balanceId: r.id }));
+    const res = await buildAndSubmit(ops, kp);
+    const users = store.users; users[username] = kp.publicKey(); store.users = users;
+    store.me = { username, publicKey: kp.publicKey(), secret: kp.secret() };
+    history.replaceState(null, "", location.pathname);
+    out("claim-out",
+      `Claimed ${total} XLM, @${username}. Your account was sponsored into existence and ` +
+      `the claim fee was covered — you never needed gas. ` +
+      `<a href="${explorerTx(res.hash)}" target="_blank">Claim transaction</a>`);
+    await refreshBalance();
+  } catch (e) { out("claim-out", errText(e), false); }
+  ev.target.disabled = false;
+});
+
+// Pay a registered username directly, or lock a claimable balance + link.
+async function payOp(username, amount) {
+  const known = await resolveUsername(username);
+  if (known) {
+    return { op: StellarSdk.Operation.payment({
+      destination: known, asset: StellarSdk.Asset.native(), amount: String(amount),
+    }), link: null };
+  }
+  const claimKp = StellarSdk.Keypair.random();
+  const op = StellarSdk.Operation.createClaimableBalance({
+    asset: StellarSdk.Asset.native(), amount: String(amount),
+    claimants: [new StellarSdk.Claimant(claimKp.publicKey(),
+      StellarSdk.Claimant.predicateUnconditional())],
+  });
+  const link = `${location.origin}${location.pathname}#claim=${claimKp.secret()}&for=${username}`;
+  return { op, link };
+}
+
+$("pay-send").addEventListener("click", async (ev) => {
+  const to = $("pay-to").value.trim().toLowerCase();
+  const amount = $("pay-amount").value;
+  if (!to || !(Number(amount) > 0)) return out("pay-out", "Enter a username and an amount.", false);
+  ev.target.disabled = true;
+  try {
+    const { op, link } = await payOp(to, amount);
+    const res = await buildAndSubmit([op]);
+    out("pay-out",
+      `Sent ${amount} XLM to @${to}. <a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>` +
+      (link ? `<br>@${to} has no account yet — send them this claim link:` +
+              `<div class="claimlink">${link}</div>` : ""));
+    await refreshBalance();
+  } catch (e) { out("pay-out", errText(e), false); }
+  ev.target.disabled = false;
+});
+
+$("payroll-send").addEventListener("click", async (ev) => {
+  const lines = $("payroll-list").value.trim().split("\n").filter(Boolean);
+  const entries = lines.map((l) => {
+    const [name, amt] = l.split(",").map((s) => s.trim());
+    return { name: name.toLowerCase(), amt };
+  });
+  if (!entries.length || entries.some((e) => !e.name || !(Number(e.amt) > 0))) {
+    return out("payroll-out", "Each line needs a username and an amount, like: maya, 25", false);
+  }
+  ev.target.disabled = true;
+  try {
+    const built = [];
+    for (const e of entries) built.push({ ...e, ...(await payOp(e.name, e.amt)) });
+    const res = await buildAndSubmit(built.map((b) => b.op));
+    const total = entries.reduce((s, e) => s + Number(e.amt), 0);
+    out("payroll-out",
+      `Payroll done: ${entries.length} people, ${total} XLM, one transaction, fee sponsored. ` +
+      `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>` +
+      built.filter((b) => b.link).map((b) =>
+        `<br>Claim link for @${b.name}:<div class="claimlink">${b.link}</div>`).join(""));
+    await refreshBalance();
+  } catch (e) { out("payroll-out", errText(e), false); }
+  ev.target.disabled = false;
+});
+
+// Escrow via Soroban, beneficiary resolved from the on-chain registry.
+$("escrow-create").addEventListener("click", async (ev) => {
+  const to = $("escrow-to").value.trim().toLowerCase();
+  const amount = Number($("escrow-amount").value);
+  const days = Number($("escrow-days").value) || 7;
+  if (!(amount > 0)) return out("escrow-out", "Enter an amount.", false);
+  ev.target.disabled = true;
+  try {
+    const beneficiary = await resolveUsername(to);
+    if (!beneficiary) {
+      return out("escrow-out", `@${to} is not registered yet — escrow pays an account, so they need a username first.`, false);
+    }
+    const kp = myKeypair();
+    const deadline = Math.floor(Date.now() / 1000) + days * 86400;
+    const { hash, value } = await invokeContract(CONFIG.escrowContract, "create", [
+      StellarSdk.nativeToScVal(kp.publicKey(), { type: "address" }),
+      StellarSdk.nativeToScVal(beneficiary, { type: "address" }),
+      StellarSdk.nativeToScVal(NATIVE_SAC, { type: "address" }),
+      StellarSdk.nativeToScVal(BigInt(Math.round(amount * 1e7)), { type: "i128" }),
+      StellarSdk.nativeToScVal(BigInt(deadline), { type: "u64" }),
+    ]);
+    const id = StellarSdk.scValToNative(value);
+    $("escrow-id").value = id;
+    out("escrow-out", `Escrow #${id} locked: ${amount} XLM for @${to}, refund unlocks in ${days} days. ` +
+      `<a href="${explorerTx(hash)}" target="_blank">View transaction</a>`);
+    await refreshBalance();
+  } catch (e) { out("escrow-out", errText(e), false); }
+  ev.target.disabled = false;
+});
+
+for (const [btnId, fn, verb] of [["escrow-release", "release", "Released"], ["escrow-refund", "refund", "Refunded"]]) {
+  $(btnId).addEventListener("click", async (ev) => {
+    const id = $("escrow-id").value;
+    if (id === "") return out("escrow-action-out", "Enter an escrow ID.", false);
+    ev.target.disabled = true;
+    try {
+      const { hash } = await invokeContract(CONFIG.escrowContract, fn,
+        [StellarSdk.nativeToScVal(BigInt(id), { type: "u64" })]);
+      out("escrow-action-out", `${verb} escrow #${id}. <a href="${explorerTx(hash)}" target="_blank">View transaction</a>`);
+      await refreshBalance();
+    } catch (e) { out("escrow-action-out", errText(e), false); }
+    ev.target.disabled = false;
+  });
+}
+
+// Creator tip: pay XLM, creator receives FLOW (or XLM) via path payment
+// routed through live testnet DEX liquidity, quoted before sending.
+$("tip-send").addEventListener("click", async (ev) => {
+  const to = $("tip-to").value.trim().toLowerCase();
+  const amount = $("tip-amount").value;
+  const destCode = $("tip-asset").value;
+  if (!(Number(amount) > 0)) return out("tip-out", "Enter an amount.", false);
+  ev.target.disabled = true;
+  try {
+    const dest = await resolveUsername(to);
+    if (!dest) return out("tip-out", `@${to} is not registered yet.`, false);
+    const destAsset = destCode === "FLOW" ? FLOW : StellarSdk.Asset.native();
+    const paths = await horizon.strictSendPaths(
+      StellarSdk.Asset.native(), amount, [destAsset]).call();
+    if (!paths.records.length) {
+      return out("tip-out", `No ${destCode} liquidity path on testnet right now.`, false);
+    }
+    const best = paths.records[0];
+    const path = (best.path || []).map((a) =>
+      a.asset_type === "native" ? StellarSdk.Asset.native()
+        : new StellarSdk.Asset(a.asset_code, a.asset_issuer));
+    const destMin = (Number(best.destination_amount) * 0.99).toFixed(7);
+    const res = await buildAndSubmit([StellarSdk.Operation.pathPaymentStrictSend({
+      sendAsset: StellarSdk.Asset.native(), sendAmount: String(amount),
+      destination: dest, destAsset, destMin, path,
+    })]);
+    out("tip-out",
+      `Tipped @${to}: paid ${amount} XLM, creator receives ≈${best.destination_amount} ${destCode} ` +
+      `via path payment. <a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
+    await refreshBalance();
+  } catch (e) { out("tip-out", errText(e), false); }
+  ev.target.disabled = false;
+});
+
+// History with usernames resolved from the on-chain registry.
+$("history-load").addEventListener("click", async () => {
+  if (!store.me) return out("history-out", "Create your account first.", false);
+  try {
+    const page = await horizon.payments().forAccount(store.me.publicKey).order("desc").limit(15).call();
+    const rows = [];
+    for (const r of page.records) {
+      if (r.type === "create_account") {
+        rows.push(`<li><span>Account created (sponsored)</span><span class="muted">${r.starting_balance} XLM</span></li>`);
+      } else if (r.type === "payment" || r.type.startsWith("path_payment")) {
+        const incoming = r.to === store.me.publicKey;
+        const other = incoming ? r.from : r.to;
+        const amt = r.amount || r.destination_amount;
+        const code = r.asset_code || r.destination_asset_code || "XLM";
+        rows.push(`<li><span>${incoming ? "Received from" : "Sent to"} ${await usernameOf(other)}</span>
+          <span>${incoming ? "+" : "−"}${Number(amt).toFixed(2)} ${code}</span></li>`);
+      } else if (r.type === "create_claimable_balance") {
+        rows.push(`<li><span>Claimable balance created</span><span>−${Number(r.amount).toFixed(2)} XLM</span></li>`);
+      } else if (r.type === "claim_claimable_balance") {
+        rows.push(`<li><span>Claimed waiting money</span><span>+${Number(r.amount || 0).toFixed(2)} XLM</span></li>`);
+      } else {
+        const label = r.type === "invoke_host_function" ? "Contract call (registry / escrow)" : r.type;
+        rows.push(`<li><span class="muted">${label}</span><span></span></li>`);
+      }
+    }
+    $("history-list").innerHTML = rows.join("") || `<li class="muted">Nothing yet.</li>`;
+    out("history-out", "");
+  } catch (e) { out("history-out", errText(e), false); }
+});
+
+// Claim link landing: #claim=SECRET&for=username
+(async () => {
+  await refreshBalance();
+  const m = location.hash.match(/claim=([A-Z2-7]+)&for=([a-z0-9_]+)/);
+  if (m) {
+    claimSecret = m[1];
+    $("claim-username").value = m[2];
+    $("claim-panel").style.display = "flex";
+    $("claim-panel").scrollIntoView({ behavior: "smooth" });
+  }
+})();
+
+</script>
+</body>
+</html>

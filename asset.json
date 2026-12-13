@@ -1,0 +1,17 @@
+{
+  "network": "testnet",
+  "sponsor": "GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3",
+  "sponsorBalanceXlm": "9999.9999900",
+  "flowAsset": {
+    "code": "FLOW",
+    "issuer": "GBSWPQH7EAGW334VLMBK26UOJGZAES56TEKX7PZY7KZITYY4B5FRK2M3"
+  },
+  "marketMaker": "GBLFWULICMP3YKRNGXH3QKHCPDOBNDH6ASNWU4WHN2FQLQVLUL55DQAQ",
+  "offerPriceXlmPerFlow": "0.5",
+  "setupTxs": {
+    "trustline": "22c444b33bd991dd4833698c1373b8ae3318eb334fd248c95787d7a0b836040e",
+    "issue": "da5c186e3d2ac58c5e4048ddc54c936cf7da5dcd35e409accffa2c631cddd774",
+    "offer": "129887495881253325c186f704b4670bbb6108de42e634559a2d9e1f8385765b"
+  },
+  "updatedAt": "2026-12-13T10:28:22.026Z"
+}

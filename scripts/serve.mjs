@@ -1,0 +1,143 @@
+// Starflow local demo server: static dashboard + sponsor service.
+//
+// The sponsor service is the honest shape of gasless onboarding: a
+// Starflow-operated account (testnet here, Friendbot-funded once) that
+//   1. sponsors new accounts' reserves (account + FLOW trustline), so a
+//      new user starts at 0 XLM and never buys gas, and
+//   2. fee-bumps users' signed transactions, so fees never touch them.
+// The sponsor secret never leaves this server; the browser only receives
+// partially-signed XDR to co-sign (onboarding) or hands over its own
+// signed inner transaction to be wrapped (fee-bump). Production would run
+// this as a rate-limited service; here it is a local demo process.
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { readFileSync, existsSync } from "node:fs";
+import { extname, join } from "node:path";
+import * as S from "@stellar/stellar-sdk";
+
+const root = new URL("../frontend/", import.meta.url).pathname;
+const repoRoot = new URL("../", import.meta.url).pathname;
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+const horizon = new S.Horizon.Server("https://horizon-testnet.stellar.org");
+
+const envText = existsSync(join(repoRoot, ".env.local"))
+  ? readFileSync(join(repoRoot, ".env.local"), "utf8") : "";
+const sponsorSecret = envText.match(/SPONSOR_SECRET=(\S+)/)?.[1];
+const sponsor = sponsorSecret ? S.Keypair.fromSecret(sponsorSecret) : null;
+const deployment = JSON.parse(readFileSync(join(repoRoot, "deployment.json"), "utf8"));
+const asset = existsSync(join(repoRoot, "asset.json"))
+  ? JSON.parse(readFileSync(join(repoRoot, "asset.json"), "utf8")) : null;
+
+function json(res, code, obj) {
+  res.writeHead(code, { "content-type": "application/json" });
+  res.end(JSON.stringify(obj));
+}
+async function body(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return JSON.parse(Buffer.concat(chunks).toString() || "{}");
+}
+
+// Build a sponsored-onboarding transaction, signed by the sponsor. The
+// new account co-signs in the browser (endSponsoringFutureReserves is
+// sourced from the new account) and submits to Horizon directly.
+async function onboard({ publicKey, seedXlm = 0 }) {
+  if (!sponsor) throw new Error("Sponsor not configured; run scripts/setup-asset.mjs");
+  if (!S.StrKey.isValidEd25519PublicKey(publicKey)) throw new Error("Invalid public key");
+  const seed = Math.min(Math.max(Number(seedXlm) || 0, 0), 100);
+  try {
+    await horizon.loadAccount(publicKey);
+    return { exists: true };
+  } catch { /* not created yet: proceed */ }
+  const account = await horizon.loadAccount(sponsor.publicKey());
+  const builder = new S.TransactionBuilder(account, {
+    fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET,
+  })
+    .addOperation(S.Operation.beginSponsoringFutureReserves({ sponsoredId: publicKey }))
+    .addOperation(S.Operation.createAccount({ destination: publicKey, startingBalance: "0" }));
+  if (asset) {
+    builder.addOperation(S.Operation.changeTrust({
+      asset: new S.Asset(asset.flowAsset.code, asset.flowAsset.issuer),
+      source: publicKey,
+    }));
+  }
+  builder.addOperation(S.Operation.endSponsoringFutureReserves({ source: publicKey }));
+  if (seed > 0) {
+    builder.addOperation(S.Operation.payment({
+      destination: publicKey, asset: S.Asset.native(), amount: String(seed),
+    }));
+  }
+  const tx = builder.setTimeout(180).build();
+  tx.sign(sponsor);
+  return { xdr: tx.toXDR(), sponsor: sponsor.publicKey(), seedXlm: seed };
+}
+
+// Wrap a user-signed inner transaction in a sponsor fee-bump and submit.
+// The inner transaction may come from an account holding 0 XLM.
+async function feebump({ xdr }) {
+  if (!sponsor) throw new Error("Sponsor not configured; run scripts/setup-asset.mjs");
+  const inner = S.TransactionBuilder.fromXDR(xdr, S.Networks.TESTNET);
+  const bump = S.TransactionBuilder.buildFeeBumpTransaction(
+    sponsor, "1000000", inner, S.Networks.TESTNET);
+  bump.sign(sponsor);
+  const res = await horizon.submitTransaction(bump);
+  return { hash: res.hash, feePayer: sponsor.publicKey() };
+}
+
+createServer(async (req, res) => {
+  const path = req.url.split("?")[0];
+  try {
+    if (path === "/api/config") {
+      return json(res, 200, {
+        network: "testnet",
+        sponsor: sponsor?.publicKey() || null,
+        escrowContract: deployment.contractId,
+        registryContract: deployment.registry?.contractId || null,
+        flowAsset: asset?.flowAsset || null,
+      });
+    }
+    if (path === "/api/onboard" && req.method === "POST") {
+      return json(res, 200, await onboard(await body(req)));
+    }
+    if (path === "/api/feebump" && req.method === "POST") {
+      return json(res, 200, await feebump(await body(req)));
+    }
+    // Same-origin proxy to Stellar testnet endpoints, so the dashboard
+    // needs no CDN and no direct cross-origin calls. Production can point
+    // the frontend at Horizon/RPC directly instead.
+    if (path === "/rpc" && req.method === "POST") {
+      const upstream = await fetch("https://soroban-testnet.stellar.org", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(await body(req)),
+      });
+      res.writeHead(upstream.status, { "content-type": "application/json" });
+      return res.end(await upstream.text());
+    }
+    if (path.startsWith("/horizon/")) {
+      const target = "https://horizon-testnet.stellar.org" +
+        req.url.slice("/horizon".length);
+      const init = { method: req.method, headers: {} };
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        init.body = Buffer.concat(chunks);
+        init.headers["content-type"] =
+          req.headers["content-type"] || "application/x-www-form-urlencoded";
+      }
+      const upstream = await fetch(target, init);
+      res.writeHead(upstream.status, {
+        "content-type": upstream.headers.get("content-type") || "application/json",
+      });
+      return res.end(Buffer.from(await upstream.arrayBuffer()));
+    }
+    const file = path === "/" ? "index.html" : path.slice(1);
+    const data = await readFile(join(root, file));
+    res.writeHead(200, { "content-type": types[extname(file)] || "text/plain" });
+    res.end(data);
+  } catch (e) {
+    const codes = e.response?.data?.extras?.result_codes;
+    json(res, e.code === "ENOENT" ? 404 : 400,
+      { error: codes ? JSON.stringify(codes) : e.message });
+  }
+}).listen(4173, () => console.log(
+  `Starflow at http://localhost:4173 (sponsor ${sponsor?.publicKey() || "NOT CONFIGURED"})`));

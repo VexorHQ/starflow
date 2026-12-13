@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/frontend/index.html" },
+    { "source": "/vendor/:path*", "destination": "/frontend/vendor/:path*" },
+    { "source": "/horizon/:path*", "destination": "https://horizon-testnet.stellar.org/:path*" },
+    { "source": "/rpc", "destination": "https://soroban-testnet.stellar.org" }
+  ]
+}
