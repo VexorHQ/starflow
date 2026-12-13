@@ -1,7 +1,7 @@
 // Unit tests for frontend/js/util.js (pure helpers + backup crypto).
 globalThis.localStorage = { _:{}, getItem(k){return this._[k]??null}, setItem(k,v){this._[k]=v} };
 const { esc, fmt, b64, unb64, lsGet, parsePayrollCsv, payrollTotals,
-  filterHistory, historyCsv } = await import("../frontend/js/util.js");
+  filterHistory, historyCsv, classifyOps, reputationScore } = await import("../frontend/js/util.js");
 const assert=(c,m)=>{ if(!c) throw new Error(m); };
 assert(esc('<a href="x">&\'')==="&lt;a href=&quot;x&quot;&gt;&amp;&#39;","esc");
 assert(fmt(1234.5)==="1,234.50","fmt");
@@ -30,4 +30,23 @@ assert(filterHistory(rows,"").length===3,"history all");
 const out = historyCsv(rows);
 assert(out.startsWith("date,label,amount,asset,tx_hash\n"),"csv header");
 assert(out.includes('"Received from @maya ""hi"""'),"csv quote escape");
-console.log("util unit tests OK (16)");
+// Reputation classification: payroll tx, sponsor seed excluded, path tip.
+const ME="GME", SP="GSPONSOR";
+const recs=[
+ {transaction_hash:"a",type:"payment",from:ME,to:"G1",amount:"5"},
+ {transaction_hash:"b",type:"payment",from:ME,to:"G2",amount:"5"},
+ {transaction_hash:"b",type:"payment",from:ME,to:"G3",amount:"5"},
+ {transaction_hash:"c",type:"payment",from:SP,to:ME,amount:"100"},
+ {transaction_hash:"d",type:"path_payment_strict_send",from:"G4",to:ME,amount:"10"},
+ {transaction_hash:"e",type:"create_claimable_balance",amount:"7"},
+];
+const cl=classifyOps(recs,ME,SP);
+assert(cl.counts.pay===2,"classify pay "+JSON.stringify(cl.counts));
+assert(cl.counts.payroll===2,"classify payroll");
+assert(cl.counts.creator===1,"classify creator sponsor excluded");
+assert(cl.counterparties===4,"counterparties");
+const rep=reputationScore({...cl.counts,escrow:1},cl.counterparties);
+assert(rep.score===2*5+2*10+1*15+1*8+8,"score "+rep.score);
+assert(rep.level==="Active","level");
+assert(reputationScore({},0).level==="No activity yet","empty level");
+console.log("util unit tests OK (23)");

@@ -325,6 +325,36 @@ with sync_playwright() as pw:
     txt = wait_text(page, "#reputation-body", "Computed entirely on-chain", timeout=180_000)
     step("reputation", re.sub(r"\s+", " ", txt.strip())[:200])
     shot(page, "reputation")
+    # 16b. Check anyone's reputation before paying them (round 12).
+    page.fill("#reputation-who", bob)
+    page.click("#reputation-lookup")
+    txt = wait_text(page, "#reputation-body", f"for @{bob}", timeout=180_000)
+    assert "reputation score" in txt, txt
+    step("reputation lookup anyone", re.sub(r"\s+", " ", txt.strip())[:160])
+    page.fill("#reputation-who", "ghost_no_such_user")
+    page.click("#reputation-lookup")
+    txt = wait_text(page, "#reputation-body", "no Starflow account yet", timeout=60_000)
+    step("reputation lookup unknown", txt.strip()[:120])
+    # 16c. Round-12 polish across modules: settings profile actually
+    #      updates, hide-balance toggle, payroll duplicate warning.
+    nav_click(page, "settings")
+    txt = page.text_content("#settings-who")
+    assert alice in txt, f"settings profile stale: {txt}"
+    assert "explorer" in page.text_content("#settings-explorer"), "settings explorer link"
+    step("settings profile + explorer", txt.strip())
+    nav_click(page, "home")
+    page.click("#toggle-balance")
+    assert page.text_content("#balance").strip() == "••••", page.text_content("#balance")
+    page.click("#toggle-balance")
+    wait_text(page, "#balance", ".")
+    assert "••••" not in page.text_content("#balance")
+    step("hide/show balance", page.text_content("#balance").strip())
+    nav_click(page, "payroll")
+    page.fill("#payroll-list", f"{bob}, 5\n{bob}, 7")
+    page.wait_for_function(
+        "() => document.querySelector('#payroll-preview').textContent.includes('appears more than once')",
+        timeout=10_000)
+    step("payroll duplicate warning", page.text_content("#payroll-preview").strip()[:120])
     nav_click(page, "analytics")
     page.click("#analytics-load")
     txt = wait_text(page, "#analytics-body", "Volume by module", timeout=180_000)

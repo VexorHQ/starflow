@@ -222,7 +222,7 @@ Known weaknesses, plainly:
 - **Creator** — supporter tiers + subscribe link, subscription first period
   paid, split payout (20% of incoming forwarded in the same assets),
   analytics read live from Horizon. *[VERIFIED]*
-- **Reputation + analytics dashboard** — reputation score/level with a
+- **Reputation + analytics dashboard** — reputation score/level — checkable for **any** username before you pay or escrow with them, no account needed — with a
   per-module points breakdown, and money-in/out analytics with per-module
   volume, both computed in e2e from Horizon data + activity log.
   *[VERIFIED]*

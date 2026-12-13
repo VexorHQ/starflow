@@ -1,7 +1,8 @@
 import { CONFIG, FLOW, USDC, ASSETS, HORIZON, RPC_URL, PASSPHRASE, NATIVE_SAC } from "./config.js";
 import "./alive.js";
 import { $, lsGet, esc, fmt, fmtDate, b64, unb64, backupKey,
-  parsePayrollCsv, payrollTotals, filterHistory, historyCsv } from "./util.js";
+  parsePayrollCsv, payrollTotals, filterHistory, historyCsv,
+  classifyOps, reputationScore, MODULE_POINTS } from "./util.js";
 import { createPasskeyVault, unlockPasskeyVault, hasPasskeyVault, passkeySupported } from "./passkey.js";
 const StellarSdk = window.StellarSdk;
 
@@ -261,6 +262,7 @@ function skeleton(id, rows = 3) {
 let shownBalance = null;
 function countUpBalance(target) {
   const el = $("balance");
+  if (lsGet("starflow-hide-balance", false)) { el.textContent = "••••"; shownBalance = target; return; }
   if (reducedMotion || shownBalance === null || target === shownBalance) {
     el.textContent = fmt(target); shownBalance = target; return;
   }
@@ -294,6 +296,11 @@ function renderAccount() {
     $("create-account").classList.remove("hidden");
     $("backup-signin").classList.remove("hidden");
   }
+  const sw = $("settings-who"), se = $("settings-explorer");
+  if (sw) sw.textContent = me ? `Signed in as @${me.username}` : "No account yet.";
+  if (se) se.innerHTML = me
+    ? `<a href="https://stellar.expert/explorer/testnet/account/${me.publicKey}" target="_blank" rel="noopener">View my account on the explorer</a>`
+    : "";
   renderSavedAccounts();
 }
 function renderSavedAccounts() {
@@ -319,11 +326,53 @@ async function refreshBalance() {
     const native = acct.balances.find((b) => b.asset_type === "native");
     countUpBalance(native ? Number(native.balance) : 0);
     const others = acct.balances.filter((b) => b.asset_type !== "native");
-    $("other-balances").textContent = others.length
+    $("other-balances").textContent = lsGet("starflow-hide-balance", false) ? "" : others.length
       ? others.map((b) => `${fmt(b.balance)} ${b.asset_code}`).join(" · ")
       : "";
   } catch { $("balance").textContent = "—"; }
 }
+$("copy-address").addEventListener("click", async (ev) => {
+  if (!store.me) return;
+  try { await navigator.clipboard.writeText(store.me.publicKey);
+    ev.target.textContent = "Copied ✓"; toast("Address copied"); }
+  catch { ev.target.textContent = "Copy failed"; }
+  setTimeout(() => { ev.target.textContent = "Copy address"; }, 2000);
+});
+$("toggle-balance").addEventListener("click", (ev) => {
+  const hide = !lsGet("starflow-hide-balance", false);
+  lsSet("starflow-hide-balance", hide);
+  ev.target.textContent = hide ? "Show balance" : "Hide balance";
+  ev.target.setAttribute("aria-pressed", String(hide));
+  if (hide) { $("balance").textContent = "••••"; $("other-balances").textContent = ""; }
+  else refreshBalance();
+});
+if (lsGet("starflow-hide-balance", false)) {
+  $("toggle-balance").textContent = "Show balance";
+  $("toggle-balance").setAttribute("aria-pressed", "true");
+}
+$("payroll-template").addEventListener("click", () => {
+  const blob = new Blob(["username,amount,asset\nmaya,25,XLM\nkenji,25,USDC\nlucia,25,FLOW\n"],
+    { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "starflow-payroll-template.csv";
+  a.click(); URL.revokeObjectURL(a.href);
+  toast("Template downloaded");
+});
+$("escrow-check-rep").addEventListener("click", () => {
+  const name = $("escrow-to").value.trim().replace(/^@/, "").toLowerCase();
+  showPanel("reputation");
+  if (name) { $("reputation-who").value = name; $("reputation-lookup").click(); }
+  else $("reputation-who").focus();
+});
+$("analytics-copy").addEventListener("click", async (ev) => {
+  const txt = $("analytics-body").textContent.replace(/\s+/g, " ").trim();
+  if (!txt || txt.startsWith("Load analytics"))
+    return out("analytics-out", "Load analytics first, then copy the summary.", false);
+  try { await navigator.clipboard.writeText("Starflow analytics — " + txt);
+    ev.target.textContent = "Copied ✓"; toast("Summary copied"); }
+  catch { ev.target.textContent = "Copy failed"; }
+  setTimeout(() => { ev.target.textContent = "Copy summary"; }, 2000);
+});
 $("sign-out").addEventListener("click", () => {
   store.me = null; // saved accounts stay on this browser for switch-back
   renderAccount(); renderAllLists();
@@ -700,9 +749,9 @@ async function convertOp(destination, asset, amount) {
     destination, destAsset: asset, destAmount: String(amount), path,
   });
 }
-async function sendPay(to, amount, expirySecs = 0) {
+async function sendPay(to, amount, expirySecs = 0, note = "") {
   const { ops, link, claimMeta } = await payOp(to, amount, "XLM", expirySecs);
-  const res = await buildAndSubmit(ops);
+  const res = await buildAndSubmit(ops, myKeypair(), note || null);
   if (claimMeta) {
     const sent = lsGet("starflow-sent-claims", []);
     sent.unshift({ ...claimMeta, hash: res.hash });
@@ -755,7 +804,7 @@ $("pay-send").addEventListener("click", async (ev) => {
   if (!validAmount(amount)) return out("pay-out", "Enter a valid amount (max 7 decimals).", false);
   ev.target.disabled = true;
   try {
-    const { hash, link } = await sendPay(to, amount, Number($("pay-expiry")?.value || 0));
+    const { hash, link } = await sendPay(to, amount, Number($("pay-expiry")?.value || 0), $("pay-note").value.trim());
     out("pay-out",
       `Sent ${fmt(amount)} XLM to @${to}. <a href="${explorerTx(hash)}" target="_blank">View transaction</a>` +
       (link ? `<br>@${to} has no account yet — send them this claim link:` +
@@ -949,9 +998,12 @@ function renderPayrollPreview() {
   const err = errors.length
     ? ` · line ${errors[0].line}: ${errors[0].message}` : "";
   const perr = entries.length ? payrollError(entries) : null;
+  const dupes = [...new Set(entries.map((e) => e.name)
+    .filter((n, i, a) => a.indexOf(n) !== i))];
   el.textContent = `${entries.length} ${entries.length === 1 ? "person" : "people"}` +
     (totals ? ` · ${totals} total` : "") + err +
-    (perr && !err ? ` · ${perr}` : "");
+    (perr && !err ? ` · ${perr}` : "") +
+    (dupes.length ? ` · ⚠ ${dupes.map((d) => "@" + d).join(", ")} appears more than once — they will be paid each time` : "");
   el.classList.toggle("bad", !!(err || perr));
 }
 $("payroll-list").addEventListener("input", renderPayrollPreview);
@@ -1359,7 +1411,7 @@ function renderTiers() {
           `#subscribe=${t.creator}&tier=${encodeURIComponent(t.name)}&price=${t.price}`;
         return `<div class="card"><h4>${esc(t.name)} — ${fmt(t.price)} XLM/period</h4>
           <p>${esc(t.perks || "Supporter tier")} · by @${esc(t.creator)}</p>
-          <div class="claimlink">${esc(link)}</div></div>`;
+          ${linkBox(link, "Scan to subscribe")}</div>`;
       }).join("")
     : `<div class="empty">No tiers yet. Create one above and share its subscribe link.</div>`;
 }
@@ -1635,54 +1687,12 @@ $("creator-analytics-load").addEventListener("click", async () => {
 // and claim links are pay; escrows are counted by reading both escrow
 // contracts directly. No browser-local log is involved, so the score is
 // identical in any browser and anyone can recompute it.
-async function fetchOperations(limit = 200) {
-  const page = await horizon.operations().forAccount(store.me.publicKey)
+async function fetchOperations(limit = 200, pub = store.me.publicKey) {
+  const page = await horizon.operations().forAccount(pub)
     .order("desc").limit(limit).call();
   return page.records;
 }
-function classifyOps(records) {
-  const me = store.me.publicKey;
-  const byTx = {};
-  for (const r of records) (byTx[r.transaction_hash] ||= []).push(r);
-  const counts = { pay: 0, payroll: 0, creator: 0 };
-  const volume = { pay: 0, payroll: 0, creator: 0 };
-  const counterparties = new Set();
-  for (const ops of Object.values(byTx)) {
-    const paysOut = ops.filter((r) =>
-      (r.type === "payment" && r.from === me) ||
-      r.type === "create_claimable_balance");
-    const isPayroll = paysOut.length >= 2;
-    for (const r of ops) {
-      if (r.type === "payment") {
-        const amt = Number(r.amount);
-        if (r.from === me && r.to !== me) {
-          counterparties.add(r.to);
-          const mod = isPayroll ? "payroll" : "pay";
-          counts[mod]++; volume[mod] += amt;
-        } else if (r.to === me && r.from !== CONFIG.sponsor) {
-          counterparties.add(r.from);
-          counts.creator++; volume.creator += amt;
-        }
-      } else if (r.type === "create_claimable_balance") {
-        const mod = isPayroll ? "payroll" : "pay";
-        counts[mod]++; volume[mod] += Number(r.amount);
-      } else if (r.type === "claim_claimable_balance") {
-        counts.pay++; volume.pay += Number(r.amount || 0);
-      } else if (r.type.startsWith("path_payment")) {
-        if (r.from === me && r.to !== me) {
-          counterparties.add(r.to);
-          counts.creator++; volume.creator += Number(r.source_amount || 0);
-        } else if (r.to === me) {
-          counterparties.add(r.from);
-          counts.creator++; volume.creator += Number(r.amount || 0);
-        }
-      }
-    }
-  }
-  return { counts, volume, counterparties: counterparties.size };
-}
-async function escrowStats() {
-  const me = store.me.publicKey;
+async function escrowStats(me = store.me.publicKey) {
   let involved = 0, completed = 0;
   for (const cid of [CONFIG.escrowContract, CONFIG.escrowV2Contract]) {
     if (!cid) continue;
@@ -1709,48 +1719,64 @@ async function escrowStats() {
   }
   return { involved, completed };
 }
-const MODULE_POINTS = { pay: 5, payroll: 10, escrow: 15, creator: 8 };
+async function renderReputation(pub, username) {
+  const records = await fetchOperations(200, pub);
+  const { counts, counterparties } = classifyOps(records, pub, CONFIG.sponsor);
+  const escStats = await escrowStats(pub);
+  counts.escrow = escStats.involved;
+  const { score, level, rows } = reputationScore(counts, counterparties);
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  $("reputation-body").innerHTML = `
+    <div class="stat-grid">
+      <div class="stat"><div class="score-ring" style="--score:${Math.min(100, score)}">${score}</div><div class="k">reputation score</div></div>
+      <div class="stat"><div class="v">${level}</div><div class="k">level</div></div>
+      <div class="stat"><div class="v">${counterparties}</div><div class="k">distinct counterparties on-chain</div></div>
+      <div class="stat"><div class="v">${escStats.completed}/${escStats.involved}</div><div class="k">escrows completed / involved</div></div>
+    </div>
+    <div class="bars">${rows.map((r) => `
+      <div class="bar-row"><span>${r.mod}</span>
+        <div class="bar-track"><div class="bar-fill" data-w="${Math.round(r.total / max * 100)}%" style="width:0"></div></div>
+        <span class="bar-val">${r.n} × ${r.pts} = ${r.total} pts</span></div>`).join("")}
+    </div>
+    <p class="sub">Computed entirely on-chain for @${esc(username)}: pay ${MODULE_POINTS.pay},
+      payroll ${MODULE_POINTS.payroll} per person paid, escrow ${MODULE_POINTS.escrow} per escrow
+      (read from both escrow contracts), creator ${MODULE_POINTS.creator} per tip/subscription
+      movement, plus 2 per distinct counterparty (capped at 25). Classification from the
+      latest 200 Horizon operations — the same score in any browser, for anyone.</p>`;
+  requestAnimationFrame(() => document.querySelectorAll("#reputation-body .bar-fill")
+    .forEach((b) => { b.style.width = b.dataset.w; }));
+}
 $("reputation-load").addEventListener("click", async () => {
   skeleton("reputation-body", 4);
   if (!store.me) return out("reputation-out", "Create your account first.", false);
   try {
-    const records = await fetchOperations(200);
-    const { counts, counterparties } = classifyOps(records);
-    const escStats = await escrowStats();
-    counts.escrow = escStats.involved;
-    let score = 0;
-    const rows = Object.entries(MODULE_POINTS).map(([mod, pts]) => {
-      const n = counts[mod] || 0;
-      score += n * pts;
-      return { mod, n, pts, total: n * pts };
-    });
-    score += Math.min(counterparties, 25) * 2;
-    const level = score >= 200 ? "Established" : score >= 100 ? "Trusted"
-      : score >= 40 ? "Active" : score > 0 ? "New" : "No activity yet";
-    const max = Math.max(1, ...rows.map((r) => r.total));
-    $("reputation-body").innerHTML = `
-      <div class="stat-grid">
-        <div class="stat"><div class="score-ring" style="--score:${Math.min(100, score)}">${score}</div><div class="k">reputation score</div></div>
-        <div class="stat"><div class="v">${level}</div><div class="k">level</div></div>
-        <div class="stat"><div class="v">${counterparties}</div><div class="k">distinct counterparties on-chain</div></div>
-        <div class="stat"><div class="v">${escStats.completed}/${escStats.involved}</div><div class="k">escrows completed / involved</div></div>
-      </div>
-      <div class="bars">${rows.map((r) => `
-        <div class="bar-row"><span>${r.mod}</span>
-          <div class="bar-track"><div class="bar-fill" data-w="${Math.round(r.total / max * 100)}%" style="width:0"></div></div>
-          <span class="bar-val">${r.n} × ${r.pts} = ${r.total} pts</span></div>`).join("")}
-      </div>
-      <p class="sub">Computed entirely on-chain for @${esc(store.me.username)}: pay ${MODULE_POINTS.pay},
-        payroll ${MODULE_POINTS.payroll} per person paid, escrow ${MODULE_POINTS.escrow} per escrow
-        (read from both escrow contracts), creator ${MODULE_POINTS.creator} per tip/subscription
-        movement, plus 2 per distinct counterparty (capped at 25). Classification from your
-        latest 200 Horizon operations — the same score in any browser.</p>`;
-    requestAnimationFrame(() => document.querySelectorAll("#reputation-body .bar-fill")
-      .forEach((b) => { b.style.width = b.dataset.w; }));
+    await renderReputation(store.me.publicKey, store.me.username);
     out("reputation-out", "");
   } catch (e) {
     $("reputation-body").innerHTML =
       `<div class="empty">Could not load reputation: ${esc(errText(e))}</div>`;
+    out("reputation-out", errText(e), false);
+  }
+});
+// Check anyone before you pay or escrow with them — no account needed,
+// the score is public on-chain data resolved through the registry.
+$("reputation-lookup").addEventListener("click", async () => {
+  const name = $("reputation-who").value.trim().replace(/^@/, "").toLowerCase();
+  if (!validUsername(name))
+    return out("reputation-out", "Usernames are 3–20 letters, numbers or underscores.", false);
+  skeleton("reputation-body", 4);
+  try {
+    const pub = await resolveUsername(name);
+    if (!pub) {
+      $("reputation-body").innerHTML =
+        `<div class="empty">@${esc(name)} has no Starflow account yet — a claim link still works, they claim it by picking that username.</div>`;
+      return out("reputation-out", "");
+    }
+    await renderReputation(pub, name);
+    out("reputation-out", "");
+  } catch (e) {
+    $("reputation-body").innerHTML =
+      `<div class="empty">Could not check @${esc(name)}: ${esc(errText(e))}</div>`;
     out("reputation-out", errText(e), false);
   }
 });
@@ -1788,7 +1814,7 @@ $("analytics-load").addEventListener("click", async () => {
           add("in", r.asset_code || "XLM", Number(r.amount || 0));
       }
     }
-    const { volume } = classifyOps(await fetchOperations(200));
+    const { volume } = classifyOps(await fetchOperations(200), store.me.publicKey, CONFIG.sponsor);
     const escStats = await escrowStats();
     const perModule = { ...volume, escrow: escStats.involved };
     const mods = ["pay", "payroll", "escrow", "creator"];

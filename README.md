@@ -294,3 +294,32 @@ search/filter/export where operators actually look, chips on the pay
 link; a11y → labelled search/direction controls, `aria-pressed` chips,
 44px+ targets; systematic-debugging → onboard-form resurrection root
 cause; humanizer → plain error copy with line numbers.
+
+## Round 12
+
+Reputation becomes a trust check you run on *other people*: **check
+anyone before you pay them**. Enter a username in the Reputation panel
+— no account needed — and Starflow resolves it through the on-chain
+registry and recomputes that person's score from their latest 200
+Horizon operations plus both escrow contracts, exactly the same code
+path as your own score. An unknown username says so plainly and points
+at the claim-link/escrow answer instead of pretending. The classifier
+(`classifyOps`) and scoring (`reputationScore`) moved into
+`frontend/js/util.js` as pure functions with unit tests (payroll-tx
+detection, sponsor seeding excluded, path-payment tips, level bands),
+so "my score" and "their score" can never drift apart.
+
+Skill → Perubahan: frontend-design/ui-ux-pro-max → trust check placed
+where the pay/escrow decision happens, honest unknown-user state;
+systematic-debugging → one shared classifier instead of two copies;
+a11y → labelled lookup input, same stat/bars presentation as own score.
+All-module polish in the same round: Home gained copy-address and a
+persisted hide/show balance toggle; Pay gained an optional note that
+rides in the transaction memo; Payroll preview now warns when a person
+appears twice (they would be paid each time) and offers a downloadable
+CSV template; Escrow gained "Check their reputation first", which jumps
+to the lookup pre-filled; Creator tier cards now carry the same
+copy/share/QR link box as every other link instead of a raw URL;
+Analytics gained copy-summary; Settings profile actually updates with
+the signed-in username (it previously never did) and links to the
+account on the explorer.

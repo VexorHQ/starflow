@@ -72,6 +72,8 @@
           <button class="chip-btn" id="backup-download" type="button">Download backup</button>
           <button class="chip-btn" id="passkey-create" type="button">Protect with passkey</button>
           <button class="chip-btn" id="switch-account" type="button">Switch account</button>
+          <button class="chip-btn" id="copy-address" type="button">Copy address</button>
+          <button class="chip-btn" id="toggle-balance" type="button" aria-pressed="false">Hide balance</button>
           <button class="chip-btn" id="sign-out" type="button">Sign out</button>
         </div>
       </div>
@@ -159,6 +161,8 @@
       <div><label for="pay-to">Username</label><input id="pay-to" placeholder="maya"></div>
       <div><label for="pay-amount">Amount (XLM)</label><input id="pay-amount" type="number" min="0.0000001" step="any" inputmode="decimal" value="10"></div>
     </div>
+    <label for="pay-note">Note for them (optional, rides in the transaction memo)</label>
+    <input id="pay-note" maxlength="28" placeholder="e.g. thanks for lunch">
     <label for="pay-expiry">If they have no account yet, claim link expires</label>
     <select id="pay-expiry" style="max-width:280px">
       <option value="0">Never (no expiry)</option>
@@ -224,6 +228,7 @@ lucia, 25</textarea>
     <div class="payroll-tools">
       <label class="file-btn" for="payroll-file">Import CSV from spreadsheet</label>
       <input id="payroll-file" type="file" accept=".csv,.txt,text/csv" class="visually-hidden">
+      <button class="file-btn" id="payroll-template" type="button">Download CSV template</button>
       <span class="payroll-preview" id="payroll-preview" role="status"></span>
     </div>
     <p class="sub">CSV with a header row works too (<code>username,amount,asset</code>) —
@@ -267,6 +272,7 @@ lucia, 25</textarea>
     <label for="escrow-days">Refund unlocks after (days)</label>
     <input id="escrow-days" type="number" min="1" max="365" value="7" style="max-width:160px">
     <button class="btn" id="escrow-create">Lock escrow</button>
+    <button class="btn ghost" id="escrow-check-rep" type="button">Check their reputation first</button>
     <div class="out" id="escrow-out"></div>
     <div class="row" style="margin-top:10px">
       <div><label for="escrow-id">Escrow ID</label><input id="escrow-id" type="number" min="0" placeholder="0"></div>
@@ -377,10 +383,17 @@ lucia, 25</textarea>
 
   <section class="panel" id="panel-reputation" role="tabpanel" aria-labelledby="tab-reputation">
     <h2>Reputation, earned across Starflow</h2>
-    <p class="lede">One score from everything you finish on Starflow — payments sent, payrolls run,
+    <p class="lede">One score from everything a person finishes on Starflow — payments sent, payrolls run,
       escrows completed, tips and subscriptions. It is computed entirely from on-chain data —
       your Horizon operations and the escrow contracts — so anyone can recompute it.</p>
-    <div id="reputation-body"><div class="empty">Create an account, do something on Starflow, then load your reputation.</div></div>
+    <div class="row">
+      <div><label for="reputation-who">Check anyone before you pay them</label>
+        <input id="reputation-who" placeholder="username" autocapitalize="none" spellcheck="false" maxlength="20"></div>
+      <div style="align-self:end"><button class="btn" id="reputation-lookup" type="button" style="margin-top:0">Check reputation</button></div>
+    </div>
+    <p class="sub">No account needed to look — the score is public on-chain data.
+      A brand-new username with no history is exactly who escrow exists for.</p>
+    <div id="reputation-body" style="margin-top:14px"><div class="empty">Create an account, do something on Starflow, then load your reputation — or check someone else above.</div></div>
     <button class="btn secondary" id="reputation-load" type="button">Load my reputation</button>
     <div class="out" id="reputation-out"></div>
   </section>
@@ -391,6 +404,7 @@ lucia, 25</textarea>
       with the per-module breakdown classified from the on-chain operations themselves.</p>
     <div id="analytics-body"><div class="empty">Load analytics to see totals and the per-module breakdown.</div></div>
     <button class="btn secondary" id="analytics-load" type="button">Load analytics</button>
+    <button class="btn ghost" id="analytics-copy" type="button">Copy summary</button>
     <div class="out" id="analytics-out"></div>
   </section>
 
@@ -417,6 +431,7 @@ lucia, 25</textarea>
     <p class="lede">Your account, security, appearance and network — in one place.</p>
     <div class="grid">
       <div class="card"><h3>Profile</h3><p class="sub" id="settings-who">No account yet.</p>
+        <p class="sub" id="settings-explorer"></p>
         <p class="sub">Username and settings are stored in the on-chain Soroban profile contract, so they follow you across browsers.</p></div>
       <div class="card"><h3>Appearance</h3><p class="sub">Creamy light, warm dark, or follow your system.</p>
         <div class="theme-row" role="group" aria-label="Theme">

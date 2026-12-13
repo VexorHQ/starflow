@@ -80,3 +80,60 @@ export async function backupKey(pass, salt) {
     { name: "PBKDF2", salt, iterations: 210000, hash: "SHA-256" },
     base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
+
+// Reputation classification, pure so it is unit-testable and identical
+// for "my score" and "check anyone before you pay them": a tx paying
+// 2+ people is payroll, path payments are creator movement, single
+// payments/claim links are pay. Sponsor seeding never counts.
+export const MODULE_POINTS = { pay: 5, payroll: 10, escrow: 15, creator: 8 };
+export function classifyOps(records, me, sponsor = "") {
+  const byTx = {};
+  for (const r of records) (byTx[r.transaction_hash] ||= []).push(r);
+  const counts = { pay: 0, payroll: 0, creator: 0 };
+  const volume = { pay: 0, payroll: 0, creator: 0 };
+  const counterparties = new Set();
+  for (const ops of Object.values(byTx)) {
+    const paysOut = ops.filter((r) =>
+      (r.type === "payment" && r.from === me) ||
+      r.type === "create_claimable_balance");
+    const isPayroll = paysOut.length >= 2;
+    for (const r of ops) {
+      if (r.type === "payment") {
+        const amt = Number(r.amount);
+        if (r.from === me && r.to !== me) {
+          counterparties.add(r.to);
+          const mod = isPayroll ? "payroll" : "pay";
+          counts[mod]++; volume[mod] += amt;
+        } else if (r.to === me && r.from !== sponsor) {
+          counterparties.add(r.from);
+          counts.creator++; volume.creator += amt;
+        }
+      } else if (r.type === "create_claimable_balance") {
+        const mod = isPayroll ? "payroll" : "pay";
+        counts[mod]++; volume[mod] += Number(r.amount);
+      } else if (r.type === "claim_claimable_balance") {
+        counts.pay++; volume.pay += Number(r.amount || 0);
+      } else if (r.type.startsWith("path_payment")) {
+        if (r.from === me && r.to !== me) {
+          counterparties.add(r.to);
+          counts.creator++; volume.creator += Number(r.source_amount || 0);
+        } else if (r.to === me) {
+          counterparties.add(r.from);
+          counts.creator++; volume.creator += Number(r.amount || 0);
+        }
+      }
+    }
+  }
+  return { counts, volume, counterparties: counterparties.size };
+}
+export function reputationScore(counts, counterparties) {
+  const rows = Object.entries(MODULE_POINTS).map(([mod, pts]) => {
+    const n = counts[mod] || 0;
+    return { mod, n, pts, total: n * pts };
+  });
+  const score = rows.reduce((s, r) => s + r.total, 0) +
+    Math.min(counterparties, 25) * 2;
+  const level = score >= 200 ? "Established" : score >= 100 ? "Trusted"
+    : score >= 40 ? "Active" : score > 0 ? "New" : "No activity yet";
+  return { score, level, rows };
+}
