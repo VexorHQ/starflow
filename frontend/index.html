@@ -192,8 +192,9 @@ const StellarSdk = window.StellarSdk;
 
 // Same-origin proxy (see scripts/serve.mjs); production can point these
 // at Horizon / Soroban RPC directly.
-const HORIZON = location.origin + "/horizon";
-const RPC_URL = location.origin + "/rpc";
+const LOCAL = ["localhost","127.0.0.1"].includes(location.hostname);
+const HORIZON = LOCAL ? location.origin + "/horizon" : "https://horizon-testnet.stellar.org";
+const RPC_URL = LOCAL ? location.origin + "/rpc" : "https://soroban-testnet.stellar.org";
 const PASSPHRASE = StellarSdk.Networks.TESTNET;
 const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 
@@ -313,7 +314,7 @@ async function submitFeeBumped(tx) {
       body: JSON.stringify({ xdr: tx.toXDR() }),
     });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.error || "fee-bump failed");
+    if (!r.ok) { if (r.status === 404) throw new Error("network: no sponsor service"); throw new Error(data.error || "fee-bump failed"); }
     return data.hash;
   } catch (e) {
     if (e.message && !/fetch|network/i.test(e.message)) throw e;
@@ -338,17 +339,36 @@ async function buildAndSubmit(ops, kp = myKeypair()) {
 // new sender can transact immediately; claimants get 0 and live off the
 // claimed amount. The new account co-signs and submits.
 async function onboardSponsored(kp, seedXlm) {
-  const r = await fetch("/api/onboard", {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ publicKey: kp.publicKey(), seedXlm }),
-  });
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error || "onboarding failed");
-  if (data.exists) return null;
-  const tx = StellarSdk.TransactionBuilder.fromXDR(data.xdr, PASSPHRASE);
-  tx.sign(kp);
-  const res = await horizon.submitTransaction(tx);
-  return res.hash;
+  try {
+    const r = await fetch("/api/onboard", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ publicKey: kp.publicKey(), seedXlm }),
+    });
+    if (r.status === 404) throw new Error("network: no sponsor service");
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "onboarding failed");
+    if (data.exists) return null;
+    const tx = StellarSdk.TransactionBuilder.fromXDR(data.xdr, PASSPHRASE);
+    tx.sign(kp);
+    const res = await horizon.submitTransaction(tx);
+    return res.hash;
+  } catch (e) {
+    if (!/fetch|network/i.test(e.message)) throw e;
+    // Static hosting fallback (GitHub Pages demo): Friendbot funds the
+    // testnet account, then it adds its own FLOW trustline. Production
+    // uses the sponsor service in api/ (sponsored reserves + fee-bump).
+    try { await horizon.loadAccount(kp.publicKey()); return null; } catch {}
+    const fb = await fetch("https://friendbot.stellar.org/?addr=" + kp.publicKey());
+    if (!fb.ok) throw new Error("Friendbot funding failed");
+    const account = await horizon.loadAccount(kp.publicKey());
+    const tx = new StellarSdk.TransactionBuilder(account, {
+      fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE,
+    }).addOperation(StellarSdk.Operation.changeTrust({ asset: FLOW }))
+      .setTimeout(180).build();
+    tx.sign(kp);
+    const res = await horizon.submitTransaction(tx);
+    return res.hash;
+  }
 }
 
 async function registerUsername(username, kp) {
