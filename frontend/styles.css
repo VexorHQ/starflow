@@ -534,7 +534,7 @@ footer{margin-top:18px}
   .page-head h1{font-size:1.65rem}
   .panel{padding:18px 16px;margin-top:12px}
   .panel.active{animation:appPageIn .32s cubic-bezier(.22,1,.36,1)}
-  @keyframes appPageIn{from{opacity:0;transform:translateX(14px)}
+  @keyframes appPageIn{from{opacity:0;transform:translateX(8px)}
     to{opacity:1;transform:none}}
   .account{padding:16px}
   .balance{font-size:1.9rem}
@@ -732,4 +732,176 @@ html[data-theme="dark"] .chip-btn{box-shadow:inset 0 1px 0 rgba(240,200,140,.18)
 }
 @media (prefers-reduced-motion:reduce){
   body.nav-open nav.tabs button{animation:none!important}
+}
+
+/* Mobile overhaul (Junes, 14 Dec): app-like at 390x844, every page,
+   light + dark, drawer. Fixes from a screenshot audit of all nine
+   pages: floating pill topbar overlapped scrolled text, drawer foot
+   (theme/tour/scheduler) was cut below the fold and drawer items
+   scrolled under the pill, history amounts clipped at the right
+   edge, account actions squeezed into the identity column with an
+   orphan Sign out, QR stretched full width, narrow inline-max-width
+   selects, small touch targets, tour/cmdk/toast crowding. */
+button,a,input,select,textarea{-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation}
+html.nav-open,body.nav-open{overflow:hidden}
+.nav-scrim{touch-action:none;overscroll-behavior:contain}
+.cmdk-hint{margin-top:10px;font-size:.8rem;color:var(--muted)}
+/* No empty "— XLM" balance row before sign-in. */
+.account.hero:not(.signed-in)>div:last-child{display:none}
+/* Drawer: header zone + scrolling nav + pinned compact foot, so no
+   item ever slides under the topbar and the foot is never cut off. */
+.sidebar{height:100dvh}
+.side-inner{display:flex;flex-direction:column;height:100dvh;
+  overflow:hidden;overscroll-behavior:contain}
+.side-inner nav.tabs{flex:1 1 auto;min-height:0;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:none;padding-bottom:6px}
+.side-inner nav.tabs::-webkit-scrollbar{display:none}
+.side-foot{flex:0 0 auto}
+.theme-row button{min-height:44px}
+#scheduler-status{max-width:100%}
+@media (max-width:860px){
+  body{min-height:100dvh}
+  /* Full-width app bar instead of a floating pill: scrolled content
+     passes under a blurred bar, never ghosting through a pill. */
+  .topbar{top:0;left:0;right:0;border-radius:0;border-left:0;border-right:0;
+    border-top:0;padding:calc(8px + env(safe-area-inset-top))
+    calc(14px + env(safe-area-inset-right)) 8px
+    calc(10px + env(safe-area-inset-left));
+    background:rgba(255,250,238,.92);backdrop-filter:blur(20px) saturate(1.3);
+    -webkit-backdrop-filter:blur(20px);
+    box-shadow:0 10px 30px rgba(146,104,52,.16)}
+  html[data-theme="dark"] .topbar{background:rgba(38,28,19,.92)}
+  .topbar-brand{flex:1;justify-content:flex-start;min-height:46px}
+  .topbar-net{margin-left:auto}
+  .hamburger{width:46px;height:46px}
+  .shell{padding:calc(82px + env(safe-area-inset-top))
+    calc(12px + env(safe-area-inset-right))
+    calc(36px + env(safe-area-inset-bottom))
+    calc(12px + env(safe-area-inset-left));gap:12px}
+  .panel{padding:18px 16px;margin-top:0;border-radius:22px;
+    scroll-margin-top:calc(82px + env(safe-area-inset-top))}
+  .panel h2{font-size:1.42rem;line-height:1.18}
+  .panel h3{margin-top:22px}
+  .lede{font-size:.95rem}
+  .page-head{margin:2px 0 16px}
+  .page-head h1{font-size:1.72rem}
+  .tagline{font-size:.96rem}
+  /* Drawer under the app bar; compact pinned foot. */
+  .sidebar{width:min(322px,88vw)}
+  .side-inner{padding:calc(78px + env(safe-area-inset-top)) 14px
+    calc(14px + env(safe-area-inset-bottom))}
+  .brand-sub{font-size:.86rem;padding-bottom:10px;margin-bottom:4px}
+  nav.tabs{gap:2px}
+  nav.tabs button{min-height:50px;padding:5px 10px}
+  nav.tabs button .ico{width:28px;height:28px;flex-basis:28px}
+  .side-foot{margin-top:8px;padding-top:10px;font-size:.8rem}
+  .side-foot>div:not(.theme-row):not(#scheduler-status):not(.cmdk-hint){
+    display:none} /* long explainer: Settings/footer already say it */
+  .cmdk-hint{display:none} /* no Ctrl+K on a phone */
+  .side-foot .theme-row{margin-top:8px}
+  .side-foot .theme-row button{font-size:.8rem;padding:8px 2px}
+  .tour-btn{min-height:44px;margin-top:8px}
+  #scheduler-status{display:flex;width:100%;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;font-size:.8rem;
+    padding:8px 14px;min-height:40px;margin-top:8px!important}
+  /* Account hero: identity row, full-width actions, then balance.
+     display:contents lifts avatar/who/addr/actions out of the
+     narrow identity column that squeezed them two-to-a-line. */
+  .account{gap:12px;padding:16px}
+  .account>div{min-width:0!important}
+  .account.hero{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .account.hero .who-line{display:contents}
+  .account.hero .who-line>div:not(.avatar){display:contents}
+  .account.hero .avatar{order:1}
+  .account.hero .who{order:2;flex:1 1 0;min-width:0}
+  .account.hero .addr{order:3;flex:1 1 100%;max-width:100%}
+  .account.hero .addr:empty{display:none}
+  .account.hero .acct-actions{order:4;flex:1 1 100%;margin-top:2px}
+  .account.hero>div:last-child{order:5;flex:1 1 100%;margin-left:0;
+    display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+    border-top:1px dashed var(--line-2);padding-top:12px}
+  .bal-label{text-align:left}
+  .balance{font-size:1.85rem;text-align:left;margin-left:auto}
+  #other-balances{flex:1 1 100%;text-align:right!important;
+    overflow-wrap:anywhere}
+  .acct-actions .chip-btn{min-height:48px;display:flex;align-items:center;
+    justify-content:center;text-align:center;line-height:1.25}
+  #acct-actions .chip-btn:last-child{grid-column:1/-1} /* Sign out */
+  /* Forms: every field full width, no inline max-width leftovers. */
+  .panel select,.panel input{max-width:100%!important}
+  label{margin-top:14px}
+  .btn{margin-top:14px}
+  .btn.small{margin-top:10px}
+  input[type="file"]{font-size:.9rem}
+  input[type="file"]::file-selector-button{min-height:42px}
+  /* Link + QR: stacked, QR sized to itself and centred. */
+  .linkbox{flex-direction:column;align-items:stretch;padding:16px}
+  .linkbox .grow{min-width:0;width:100%}
+  .claimlink{overflow-wrap:anywhere}
+  .qr{align-self:center;width:fit-content;max-width:100%}
+  .qr canvas{max-width:min(200px,70vw);height:auto}
+  /* History: text column may shrink/wrap, amount never clips. */
+  .history li{display:grid;grid-template-columns:minmax(0,1fr) auto;
+    gap:12px;padding:14px;align-items:start}
+  .history li>*{min-width:0;overflow-wrap:break-word}
+  .hist-amt{white-space:nowrap;font-size:.92rem;padding-top:1px}
+  .hist-date a{display:inline-block;padding:6px 2px;margin:-6px 0}
+  /* Cards, stats, bars, contacts. */
+  .card{padding:16px}
+  .card p a,.panel p a{display:inline-block;padding:7px 3px;margin:-7px 0}
+  .grid,.cards{gap:12px}
+  .stat{padding:16px 10px}
+  .stat .v{font-size:1.55rem;overflow-wrap:anywhere}
+  .bar-row{grid-template-columns:62px minmax(0,1fr) 78px;gap:9px;
+    font-size:.84rem}
+  .bar-val{font-size:.84rem}
+  .contacts{gap:8px}
+  .contact{min-height:48px;max-width:100%}
+  .contact .x{width:36px;height:36px;flex:0 0 36px}
+  .empty{padding:18px 14px}
+  .slip{padding:16px}
+  /* Settings security actions: equal 2-col grid, centred labels. */
+  #panel-settings .acct-actions{display:grid!important;
+    grid-template-columns:1fr 1fr;gap:8px}
+  #panel-settings .acct-actions .chip-btn:last-child{grid-column:1/-1}
+  .theme-row button{font-size:.84rem}
+  /* Floating layers respect the safe area and stay on-screen. */
+  .toast{bottom:calc(16px + env(safe-area-inset-bottom));
+    width:calc(100vw - 24px);max-width:calc(100vw - 24px);
+    border-radius:18px;padding:13px 18px}
+  .tour-card{bottom:calc(14px + env(safe-area-inset-bottom));
+    max-height:calc(100dvh - 110px)}
+  .tour-card .btn{width:auto;margin-top:0;min-height:48px}
+  .tour-card .chip-btn{min-height:48px}
+  .tour-row{flex-wrap:wrap;gap:12px}
+  .cmdk-backdrop{padding:calc(12px + env(safe-area-inset-top)) 12px 12px;
+    place-items:start center}
+  .cmdk{width:100%;max-height:calc(100dvh - 40px);overflow-y:auto}
+  footer{font-size:.8rem;line-height:1.5;margin-top:20px;
+    padding:14px 4px calc(6px + env(safe-area-inset-bottom));
+    border-top:1px dashed var(--line-2)}
+  html[data-theme="dark"] input::placeholder,
+  html[data-theme="dark"] textarea::placeholder{color:#9d8465}
+}
+/* Shorter desktop windows: all nine drawer menus + foot fit. */
+@media (min-width:861px) and (max-height:980px){
+  .side-inner{padding-top:76px}
+  .brand-sub{font-size:.86rem;padding-bottom:10px;margin-bottom:4px}
+  nav.tabs{gap:2px}
+  nav.tabs button{min-height:48px;padding-top:4px;padding-bottom:4px}
+  .side-foot>div:not(.theme-row):not(#scheduler-status):not(.cmdk-hint){
+    display:none}
+  .side-foot{margin-top:10px;padding-top:12px}
+}
+/* Short landscape phones: keep the drawer usable, bar compact. */
+@media (max-width:860px) and (max-height:500px){
+  .shell{padding-top:calc(70px + env(safe-area-inset-top))}
+  .side-inner{padding-top:calc(66px + env(safe-area-inset-top))}
+  .brand-sub{display:none}
+  nav.tabs button{min-height:48px}
+  .hamburger{width:42px;height:42px;flex-basis:42px}
+}
+@media (prefers-reduced-motion:reduce){
+  .topbar,.sidebar{transition:none!important}
 }

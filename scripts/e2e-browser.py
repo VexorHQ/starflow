@@ -355,6 +355,7 @@ with sync_playwright() as pw:
 
     # 20. Passkey vault via CDP virtual authenticator (PRF if the
     #     virtual authenticator supports it; honest skip otherwise).
+    nav_click(fresh, "home")  # passkey button lives on Home
     try:
         cdp = ctx5.new_cdp_session(fresh)
         cdp.send("WebAuthn.enable")
@@ -428,16 +429,61 @@ with sync_playwright() as pw:
     assert len(nav_btns) == 9, nav_btns
     for btn in nav_btns:
         assert 0 <= btn["l"] and btn["r"] <= 390, f"drawer item cut off: {btn}"
+        # Every menu fully on-screen at 390x844, no drawer scroll needed.
+        assert 0 <= btn["t"] and btn["b"] <= 844, f"drawer item below fold: {btn}"
     assert mob.get_attribute("#nav-toggle", "aria-expanded") == "true"
-    step("mobile drawer all 9 menus visible", str([b["p"] for b in nav_btns]))
+    # App bar spans the full width; drawer foot (theme/tour/scheduler)
+    # is pinned and fully visible; content behind the drawer is inert.
+    mob_ui = mob.evaluate(
+        "() => {const tb = document.querySelector('.topbar')"
+        ".getBoundingClientRect();"
+        "const foot = document.querySelector('.side-foot')"
+        ".getBoundingClientRect();"
+        "const theme = document.querySelector("
+        "'.side-foot [data-theme-set=dark]').getBoundingClientRect();"
+        "return {tbL: tb.left, tbR: tb.right, footB: foot.bottom,"
+        "themeH: theme.height, mainInert: document.getElementById('main').inert}}")
+    assert mob_ui["tbL"] == 0 and mob_ui["tbR"] == 390, mob_ui
+    assert mob_ui["footB"] <= 844 and mob_ui["themeH"] >= 44, mob_ui
+    assert mob_ui["mainInert"], "main must be inert while drawer is open"
+    step("mobile drawer all 9 menus + foot visible", str([b["p"] for b in nav_btns]))
     mob.screenshot(path="screenshot-mobile-nav-open.png")
     mob.click("nav.tabs button[data-panel='payroll']")
     mob.wait_for_function(
         "() => !document.body.classList.contains('nav-open')", timeout=15_000)
     assert mob.is_visible("#panel-payroll")
+    assert not mob.evaluate("() => document.getElementById('main').inert")
     step("mobile drawer pick closes it", f"overflow={overflow}px")
     mob.screenshot(path="screenshot-mobile.png", full_page=True)
     step("screenshot-mobile.png")
+    # Every page at 390x844: no horizontal overflow, topbar clear.
+    for panel in ["home", "pay", "payroll", "escrow", "creator",
+                  "reputation", "analytics", "history", "settings"]:
+        nav_click(mob, panel)
+        mob.evaluate("() => scrollTo(0, 0)")
+        # Panel entrance animation (translateX) must settle first;
+        # wait for the settled state instead of a fixed sleep, which
+        # flaked under CPU load from the profile-sync retries.
+        mob.wait_for_function(
+            "() => document.documentElement.scrollWidth - innerWidth <= 0"
+            " && ![...document.querySelectorAll('main *')].some(e => {"
+            "const r = e.getBoundingClientRect();"
+            "return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1)})",
+            timeout=20_000)
+    step("mobile all 9 pages no overflow/off-screen", "390x844")
+    nav_click(mob, "home")
+    mob.evaluate("() => scrollTo(0, 0)")
+    mob.wait_for_timeout(400)
+    mob.screenshot(path="screenshot-mobile-home.png")
+    nav_click(mob, "settings")
+    mob.evaluate("() => scrollTo(0, 0)")
+    mob.wait_for_timeout(400)
+    mob.screenshot(path="screenshot-mobile-settings.png")
+    mob.click("#panel-settings [data-theme-set='dark']")
+    mob.wait_for_timeout(600)
+    assert mob.evaluate("() => document.documentElement.dataset.theme") == "dark"
+    mob.screenshot(path="screenshot-mobile-dark-settings.png")
+    step("mobile screenshots home/settings/dark")
 
     # 23. Desktop hamburger drawer: open/close, scrim, Esc, reload.
     page.bring_to_front()

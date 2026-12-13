@@ -77,8 +77,8 @@ document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdk(); }
 });
 const hint = document.createElement("div");
+hint.className = "cmdk-hint";
 hint.innerHTML = `Jump anywhere <kbd>Ctrl</kbd>+<kbd>K</kbd>`;
-hint.style.cssText = "margin-top:10px;font-size:.8rem;color:var(--muted,#7a6a55)";
 document.getElementById("scheduler-status")?.after(hint);
 
 // Round 8, same reference shelf: motion-primitives magnetic primary
@@ -138,6 +138,7 @@ document.getElementById("start-tour")?.addEventListener("click",()=>{
   document.querySelector(`nav.tabs button[data-panel="${panel}"]`)?.click();
   document.querySelectorAll(".tour-glow").forEach(e=>e.classList.remove("tour-glow"));
   document.querySelector(`nav.tabs button[data-panel="${panel}"]`)?.classList.add("tour-glow");
+  document.getElementById("panel-"+panel)?.classList.add("tour-glow");
   card.innerHTML=`<h2>${title}</h2><p>${body}</p><div class="tour-row"><span class="tour-dots">${TOUR.map((_,j)=>`<i class="${j===i?"on":""}"></i>`).join("")}</span><span><button class="chip-btn" data-t="end">End</button> <button class="btn" data-t="next">${i===TOUR.length-1?"Finish":"Next"} →</button></span></div>`;
   card.querySelector('[data-t="next"]').onclick=()=>{i++; i<TOUR.length?render():end();};
   card.querySelector('[data-t="end"]').onclick=end;
@@ -152,6 +153,8 @@ const themePref=()=>localStorage.getItem("starflow-theme")||"system";
 const applyTheme=()=>{const p=themePref();
  const dark=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
  document.documentElement.dataset.theme=dark?"dark":"light";
+ document.querySelector('meta[name="theme-color"]')
+  ?.setAttribute("content",dark?"#211812":"#f7f1e5");
  document.querySelectorAll("[data-theme-set]").forEach(b=>
   b.setAttribute("aria-pressed",String(b.dataset.themeSet===p)));};
 document.querySelectorAll("[data-theme-set]").forEach(b=>b.addEventListener("click",()=>{
@@ -176,9 +179,12 @@ const navBtn=document.getElementById("nav-toggle");
 const sidebar=document.getElementById("sidebar");
 const setNav=(open)=>{
  document.body.classList.toggle("nav-open",open);
+ document.documentElement.classList.toggle("nav-open",open);
  navBtn?.setAttribute("aria-expanded",String(open));
  navBtn?.setAttribute("aria-label",open?"Close navigation":"Open navigation");
- if(sidebar) sidebar.inert=!open;};
+ if(sidebar) sidebar.inert=!open;
+ const main=document.getElementById("main");
+ if(main) main.inert=open; /* nothing behind the drawer is tappable */};
 const navOpen=()=>document.body.classList.contains("nav-open");
 navBtn?.addEventListener("click",()=>setNav(!navOpen()));
 document.getElementById("nav-scrim")?.addEventListener("click",()=>setNav(false));

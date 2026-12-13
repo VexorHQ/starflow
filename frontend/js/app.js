@@ -261,6 +261,7 @@ function countUpBalance(target) {
 }
 function renderAccount() {
   const me = store.me;
+  $("account-card").classList.toggle("signed-in", !!me);
   $("avatar").textContent = me ? me.username[0].toUpperCase() : "✦";
   $("acct-actions").style.display = me ? "flex" : "none";
   if (me) {
