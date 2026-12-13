@@ -5,6 +5,16 @@
 Starflow is a Stellar super-app built for Stellar Hacks: Full Orbit. Send money to a
 username — the person on the other end needs no wallet, no crypto, and no gas, just a link.
 
+**Live demo (Stellar testnet): https://vexorhq.github.io/starflow/frontend/**
+Repo: https://github.com/VexorHQ/starflow
+
+> Hosting note, honestly: the public demo is static GitHub Pages. There, onboarding
+> falls back to Friendbot testnet funding and transactions submit directly. The real
+> gasless path — sponsored reserves + sponsor fee-bump, secret only in hosting env,
+> per-IP rate limits — is the sponsor service in `api/` (Vercel functions) and
+> `scripts/serve.mjs` locally; it needs a host that runs it (Vercel project creation
+> was forbidden for our connector on 2026-12-13, so that deploy is pending).
+
 ## Modules
 
 - **Pay** — pay a username directly, or lock the money in a claimable balance and send a
