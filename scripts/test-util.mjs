@@ -1,7 +1,7 @@
 // Unit tests for frontend/js/util.js (pure helpers + backup crypto).
 globalThis.localStorage = { _:{}, getItem(k){return this._[k]??null}, setItem(k,v){this._[k]=v} };
 const { esc, fmt, b64, unb64, lsGet, parsePayrollCsv, payrollTotals,
-  filterHistory, historyCsv, classifyOps, reputationScore } = await import("../frontend/js/util.js");
+  filterHistory, historyCsv, classifyOps, reputationScore, splitBill, cashflowByDay } = await import("../frontend/js/util.js");
 const assert=(c,m)=>{ if(!c) throw new Error(m); };
 assert(esc('<a href="x">&\'')==="&lt;a href=&quot;x&quot;&gt;&amp;&#39;","esc");
 assert(fmt(1234.5)==="1,234.50","fmt");
@@ -49,4 +49,11 @@ const rep=reputationScore({...cl.counts,escrow:1},cl.counterparties);
 assert(rep.score===2*5+2*10+1*15+1*8+8,"score "+rep.score);
 assert(rep.level==="Active","level");
 assert(reputationScore({},0).level==="No activity yet","empty level");
-console.log("util unit tests OK (23)");
+const sb=splitBill(10,["@Maya","kenji","maya","lucia"]);
+assert(sb.length===3,"split dedupe");
+assert(Math.abs(sb.reduce((a,x)=>a+Number(x.amount),0)-10)<1e-9,"split sums exact "+JSON.stringify(sb));
+assert(splitBill(0,["maya"]).length===0 && splitBill(5,[]).length===0,"split invalid");
+const now=Date.UTC(2026,11,14,12);
+const cf=cashflowByDay([{at:now,amount:5},{at:now,amount:-2},{at:now-13*86400000,amount:1},{at:now-20*86400000,amount:9}],14,now);
+assert(cf.length===14 && cf[13].in===5 && cf[13].out===2 && cf[0].in===1,"cashflow buckets");
+console.log("util unit tests OK (27)");

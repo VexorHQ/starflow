@@ -958,3 +958,41 @@ html[data-theme="dark"] .file-btn{color:#f0c46a}
 }
 
 .slip{white-space:normal} /* pre-wrap on the card rendered markup whitespace as blank lines */
+/* Round 13: username availability + cashflow chart */
+.username-status{min-height:1.2em;margin:6px 0 0;font-weight:650}
+.username-status[data-state="good"]{color:var(--good,#2e7d4f)}
+.username-status[data-state="bad"]{color:var(--bad)}
+.cashflow{display:flex;align-items:flex-end;gap:5px;height:96px;padding:10px 4px 4px;
+  border-bottom:1.5px solid var(--line-2)}
+.cf-day{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%}
+.cf-day span{width:38%;max-width:12px;border-radius:5px 5px 2px 2px;min-height:2px;
+  transition:height .5s cubic-bezier(.22,1,.36,1)}
+.cf-in{background:linear-gradient(180deg,#57b47e,#2e7d4f)}
+.cf-out{background:linear-gradient(180deg,var(--amber-2),var(--amber))}
+.cf-key{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px}
+.cf-key.in{background:#2e7d4f}.cf-key.out{background:var(--amber)}
+@media (prefers-reduced-motion:reduce){.cf-day span{transition:none}}
+/* Round 13 visual audit fixes */
+.qr figcaption{color:#5c4a33} /* QR card is always white, even in dark mode */
+.account.hero::after{font-size:7rem;right:-30px;top:-64px;opacity:.55}
+.account.hero>div:last-child{position:relative;z-index:1}
+.who-line{align-items:flex-start}
+.who-line .avatar{margin-top:2px}
+.balance small{color:#9a5f0e}
+html[data-theme="dark"] .balance small{color:#f0c46a}
+input::placeholder,textarea::placeholder{color:#8a7154}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder{color:#b79b78}
+html[data-theme="dark"] .score-ring{
+  background:radial-gradient(circle,var(--ivory) 58%,transparent 59%),
+  conic-gradient(var(--amber) calc(var(--score,0)*1%),rgba(240,200,140,.18) 0)}
+html[data-theme="dark"] .contact .x:hover{background:rgba(179,64,46,.35)}
+html[data-theme="dark"] .stat,html[data-theme="dark"] .history li{
+  box-shadow:0 8px 20px rgba(0,0,0,.25),inset 0 1px 0 rgba(240,200,140,.14)}
+.score-ring{width:118px;height:118px;font-size:2rem}
+#slip-list{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+@media (min-width:861px){
+  .topbar{left:max(14px,calc(50vw - 530px + 22px))}
+}
+#analytics-body .stat-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+@media (min-width:861px){#analytics-body .stat-grid{grid-template-columns:repeat(3,1fr)}}

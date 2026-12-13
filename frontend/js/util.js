@@ -65,6 +65,35 @@ export function historyCsv(rows) {
       .map(cell).join(","))].join("\n") + "\n";
 }
 
+// Split a bill fairly: shares in stroops (1e-7) so they always sum
+// exactly to the total; leftover stroops go to the first people.
+export function splitBill(total, names) {
+  const clean = [...new Set((names || []).map((n) =>
+    String(n).trim().replace(/^@/, "").toLowerCase()).filter(Boolean))];
+  const stroops = Math.round(Number(total) * 1e7);
+  if (!clean.length || !Number.isFinite(stroops) || stroops <= 0) return [];
+  const base = Math.floor(stroops / clean.length);
+  let rest = stroops - base * clean.length;
+  return clean.map((name) => {
+    const s = base + (rest-- > 0 ? 1 : 0);
+    return { name, amount: (s / 1e7).toFixed(7).replace(/\.?0+$/, "") };
+  });
+}
+// 14-day XLM cashflow buckets from Horizon ops (created_at + direction
+// already resolved by caller into {at, amount} signed rows).
+export function cashflowByDay(rows, days = 14, now = Date.now()) {
+  const dayMs = 86400000, start = Math.floor(now / dayMs) * dayMs - (days - 1) * dayMs;
+  const buckets = Array.from({ length: days }, (_, i) => ({
+    at: start + i * dayMs, in: 0, out: 0 }));
+  for (const r of rows || []) {
+    const i = Math.floor((new Date(r.at).getTime() - start) / dayMs);
+    if (i < 0 || i >= days || !Number.isFinite(r.amount)) continue;
+    if (r.amount > 0) buckets[i].in += r.amount;
+    else buckets[i].out += -r.amount;
+  }
+  return buckets;
+}
+
 // Passphrase backup crypto (PBKDF2 -> AES-GCM via WebCrypto).
 export const b64 = (buf) => {
   const bytes = new Uint8Array(buf); let bin = "";

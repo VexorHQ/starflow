@@ -2,7 +2,7 @@ import { CONFIG, FLOW, USDC, ASSETS, HORIZON, RPC_URL, PASSPHRASE, NATIVE_SAC } 
 import "./alive.js";
 import { $, lsGet, esc, fmt, fmtDate, b64, unb64, backupKey,
   parsePayrollCsv, payrollTotals, filterHistory, historyCsv,
-  classifyOps, reputationScore, MODULE_POINTS } from "./util.js";
+  classifyOps, reputationScore, MODULE_POINTS, splitBill, cashflowByDay } from "./util.js";
 import { createPasskeyVault, unlockPasskeyVault, hasPasskeyVault, passkeySupported } from "./passkey.js";
 const StellarSdk = window.StellarSdk;
 
@@ -384,6 +384,33 @@ $("switch-account").addEventListener("click", () => {
   $("backup-signin").classList.remove("hidden");
   $("onboard").scrollIntoView({ behavior: "smooth", block: "center" });
 });
+
+// Live username availability against the on-chain registry (debounced;
+// a stale answer never overwrites a newer keystroke).
+for (const [inputId, statusId] of [["username", "username-status"],
+    ["claim-username", "claim-username-status"]]) {
+  let timer, seq = 0;
+  $(inputId).addEventListener("input", (ev) => {
+    const name = ev.target.value.trim().replace(/^@/, "").toLowerCase();
+    const el = $(statusId); const mine = ++seq;
+    clearTimeout(timer);
+    if (!name) { el.textContent = ""; return; }
+    if (!validUsername(name)) {
+      el.textContent = "3–20 letters, numbers or underscores.";
+      el.dataset.state = "bad"; return;
+    }
+    el.textContent = "Checking the registry…"; el.dataset.state = "";
+    timer = setTimeout(async () => {
+      try {
+        const taken = await resolveUsername(name);
+        if (mine !== seq) return;
+        el.textContent = taken ? `@${name} is taken — try another.`
+          : `@${name} is available ✓`;
+        el.dataset.state = taken ? "bad" : "good";
+      } catch { if (mine === seq) el.textContent = ""; }
+    }, 450);
+  });
+}
 
 // ---- Soroban registry (username <-> address, on-chain) ----
 const resolveCache = {};
@@ -869,6 +896,28 @@ $("request-create").addEventListener("click", () => {
   out("request-out",
     `Requesting ${fmt(amount)} XLM${note ? ` for “${esc(note)}”` : ""}. ` +
     `Send this link or QR to whoever owes you:` + linkBox(link, "Scan to pay"));
+});
+// ---- Split a bill: exact shares + a personal pay link each ----
+$("splitbill-create").addEventListener("click", () => {
+  if (!store.me) return out("splitbill-out", "Create your account first — shares pay your username.", false);
+  const total = $("splitbill-total").value;
+  const note = $("splitbill-note").value.trim();
+  const people = $("splitbill-people").value.split(/[\s,;]+/).filter(Boolean);
+  if (!validAmount(total)) return out("splitbill-out", "Enter a valid total (max 7 decimals).", false);
+  const shares = splitBill(total, people);
+  if (!shares.length) return out("splitbill-out", "Add at least one person who shares it.", false);
+  const bad = shares.find((x) => !validUsername(x.name));
+  if (bad) return out("splitbill-out", `@${esc(bad.name)} is not a valid username (3–20 letters, numbers or underscores).`, false);
+  if (shares.some((x) => isSelf(x.name)))
+    return out("splitbill-out", "Leave yourself out — list only the people who owe you a share.", false);
+  out("splitbill-out",
+    `${fmt(total)} XLM${note ? ` for “${esc(note)}”` : ""} split ${shares.length} ways. ` +
+    `Send each person their own link:` + shares.map((x) => {
+      const link = `${location.origin}${location.pathname}#request=${store.me.username}` +
+        `&amount=${encodeURIComponent(x.amount)}` +
+        `&note=${encodeURIComponent((note || "split bill") + " — @" + x.name + " share")}`;
+      return `<br><b>@${esc(x.name)} owes ${fmt(x.amount)} XLM</b>` + linkBox(link, "Scan to pay share");
+    }).join(""));
 });
 let pendingRequest = null;
 document.querySelectorAll("#request-amount-chips button").forEach((b) =>
@@ -1790,7 +1839,9 @@ $("analytics-load").addEventListener("click", async () => {
     const opsPage = await horizon.operations().forAccount(store.me.publicKey)
       .order("desc").limit(50).call();
     let inXlm = 0, outXlm = 0, inFlow = 0, outFlow = 0, inUsdc = 0, outUsdc = 0;
-    const add = (dir, code, amt) => {
+    const flowRows = [];
+    const add = (dir, code, amt, at) => {
+      if (code === "XLM" && at) flowRows.push({ at, amount: dir === "in" ? amt : -amt });
       if (code === "FLOW") { if (dir === "in") inFlow += amt; else outFlow += amt; }
       else if (code === "USDC") { if (dir === "in") inUsdc += amt; else outUsdc += amt; }
       else if (dir === "in") inXlm += amt; else outXlm += amt;
@@ -1799,19 +1850,19 @@ $("analytics-load").addEventListener("click", async () => {
       if (r.type === "create_account" && r.account === store.me.publicKey) {
         inXlm += Number(r.starting_balance || 0);
       } else if (r.type === "create_claimable_balance") {
-        add("out", r.asset === "native" ? "XLM" : r.asset.split(":")[0], Number(r.amount));
+        add("out", r.asset === "native" ? "XLM" : r.asset.split(":")[0], Number(r.amount), r.created_at);
       } else if (r.type === "claim_claimable_balance") {
         add("in", r.asset && r.asset !== "native" ? r.asset.split(":")[0] : "XLM",
-          Number(r.amount || 0));
+          Number(r.amount || 0), r.created_at);
       } else if (r.type === "payment") {
         const code = r.asset_code || "XLM";
-        if (r.to === store.me.publicKey) add("in", code, Number(r.amount));
-        else if (r.from === store.me.publicKey) add("out", code, Number(r.amount));
+        if (r.to === store.me.publicKey) add("in", code, Number(r.amount), r.created_at);
+        else if (r.from === store.me.publicKey) add("out", code, Number(r.amount), r.created_at);
       } else if (r.type.startsWith("path_payment")) {
         if (r.from === store.me.publicKey)
-          add("out", r.source_asset_code || "XLM", Number(r.source_amount || 0));
+          add("out", r.source_asset_code || "XLM", Number(r.source_amount || 0), r.created_at);
         if (r.to === store.me.publicKey)
-          add("in", r.asset_code || "XLM", Number(r.amount || 0));
+          add("in", r.asset_code || "XLM", Number(r.amount || 0), r.created_at);
       }
     }
     const { volume } = classifyOps(await fetchOperations(200), store.me.publicKey, CONFIG.sponsor);
@@ -1828,6 +1879,15 @@ $("analytics-load").addEventListener("click", async () => {
         <div class="stat"><div class="v">+${fmt(inUsdc)}</div><div class="k">USDC in</div></div>
         <div class="stat"><div class="v">−${fmt(outUsdc)}</div><div class="k">USDC out</div></div>
       </div>
+      <h3 style="margin-top:8px">XLM cashflow, last 14 days</h3>
+      <div class="cashflow" role="img" aria-label="Daily XLM in and out for the last 14 days">${(() => {
+        const days = cashflowByDay(flowRows);
+        const peak = Math.max(1, ...days.map((d) => Math.max(d.in, d.out)));
+        return days.map((d) => `<div class="cf-day" title="${new Date(d.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}: in ${fmt(d.in)}, out ${fmt(d.out)} XLM">
+          <span class="cf-in" style="height:${Math.max(2, d.in / peak * 72)}px"></span>
+          <span class="cf-out" style="height:${Math.max(2, d.out / peak * 72)}px"></span></div>`).join("");
+      })()}</div>
+      <p class="sub"><span class="cf-key in"></span> in · <span class="cf-key out"></span> out (hover a day for amounts)</p>
       <h3 style="margin-top:8px">Volume by module</h3>
       <div class="bars">${mods.map((m) => `
         <div class="bar-row"><span>${m}</span>

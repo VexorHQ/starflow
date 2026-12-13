@@ -323,3 +323,26 @@ copy/share/QR link box as every other link instead of a raw URL;
 Analytics gained copy-summary; Settings profile actually updates with
 the signed-in username (it previously never did) and links to the
 account on the explorer.
+
+## Round 13
+
+**Split a bill** (Pay panel): enter a total and who shares it; shares are
+computed in stroops so they always sum exactly to the total, and each
+person gets a personal pay link + QR for their share. Onboarding and the
+claim form now check **username availability live** against the on-chain
+registry (debounced, stale answers discarded). Analytics gained a
+**14-day XLM cashflow chart** (in vs out per day, from Horizon operation
+timestamps). Visual audit fixes: QR caption readable in dark mode (the QR
+card is always white), hero star no longer covers the balance, avatar
+aligns with the username line, desktop topbar aligns with the content
+column, payslip cards widen so hashes stop breaking, score ring and
+placeholder contrast fixed in both themes. `splitBill` and
+`cashflowByDay` are pure functions in `frontend/js/util.js` with unit
+tests; the browser E2E asserts exact split shares, three pay links, and
+14 cashflow buckets.
+
+Skill → Perubahan: frontend-design/ui-ux-pro-max → split-bill where
+requests already live, availability feedback at the moment of typing;
+a11y → status text with `role="status"`, contrast fixes, chart with
+`role="img"` label + per-day titles; systematic-debugging → dark-mode
+caption root cause (white card, themed text).

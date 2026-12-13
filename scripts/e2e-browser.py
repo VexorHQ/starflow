@@ -359,7 +359,20 @@ with sync_playwright() as pw:
     page.click("#analytics-load")
     txt = wait_text(page, "#analytics-body", "Volume by module", timeout=180_000)
     step("analytics", re.sub(r"\s+", " ", txt.strip())[:200])
+    assert page.locator("#analytics-body .cf-day").count() == 14, "cashflow 14 days"
+    step("analytics 14-day cashflow chart", "14 buckets")
     shot(page, "analytics")
+    # Split a bill: exact shares + personal pay links, no tx needed.
+    nav_click(page, "pay")
+    page.fill("#splitbill-total", "10")
+    page.fill("#splitbill-note", "dinner")
+    page.fill("#splitbill-people", f"{bob}, {carol}, {dave}")
+    page.click("#splitbill-create")
+    txt = wait_text(page, "#splitbill-out", "owes", timeout=30_000)
+    assert txt.count("owes") == 3 and "3.33" in txt, txt[:300]
+    assert page.locator("#splitbill-out .claimlink").count() == 3
+    step("split bill exact shares + 3 pay links", re.sub(r"\s+", " ", txt.strip())[:160])
+    shot(page, "pay")
 
     # 17. Dave claims his FLOW payroll link (sponsored trustline + claim).
     ctx4 = browser.new_context(viewport={"width": 1280, "height": 900})

@@ -91,7 +91,7 @@
   <div class="account" id="onboard" style="margin-top:14px">
     <div style="flex:1;min-width:240px" id="onboard-form">
       <label for="username" style="margin-top:0">Your Starflow username</label>
-      <input id="username" placeholder="e.g. maya" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20">
+      <input id="username" placeholder="e.g. maya" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"><p class="sub username-status" id="username-status" role="status"></p>
       <div id="saved-accounts"></div>
     </div>
     <button class="btn" id="create-account">Create my account</button>
@@ -128,7 +128,7 @@
       <div class="who"><b>Money is waiting for you.</b> Pick your username and claim it —
         your account is created for you, sponsored, with no gas to buy.</div>
       <label for="claim-username">Your Starflow username</label>
-      <input id="claim-username" placeholder="e.g. maya" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20">
+      <input id="claim-username" placeholder="e.g. maya" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20"><p class="sub username-status" id="claim-username-status" role="status"></p>
     </div>
     <button class="btn" id="claim-btn">Claim my money</button>
     <div class="out" id="claim-out" style="flex-basis:100%"></div>
@@ -192,6 +192,18 @@
     </div>
     <button class="btn secondary" id="request-create" type="button">Create request link</button>
     <div class="out" id="request-out"></div>
+
+    <h3>Split a bill</h3>
+    <p class="sub">Dinner, rent, a group gift — enter the total and who shares it.
+      Starflow divides it to the stroop and makes a personal pay link for each person.</p>
+    <div class="row">
+      <div><label for="splitbill-total">Total (XLM)</label><input id="splitbill-total" type="number" min="0.0000001" step="any" inputmode="decimal" value="30"></div>
+      <div><label for="splitbill-note">What for (optional)</label><input id="splitbill-note" maxlength="28" placeholder="e.g. dinner"></div>
+    </div>
+    <label for="splitbill-people">Who shares it (usernames, comma or space separated)</label>
+    <input id="splitbill-people" placeholder="maya, kenji, lucia" autocapitalize="none" spellcheck="false">
+    <button class="btn secondary" id="splitbill-create" type="button">Split it &amp; make pay links</button>
+    <div class="out" id="splitbill-out"></div>
 
     <h3>Recurring payments</h3>
     <p class="sub">Schedule a payment that repeats — rent, an allowance, a retainer.
