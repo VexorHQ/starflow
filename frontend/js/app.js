@@ -754,6 +754,11 @@ $("request-pay-btn").addEventListener("click", async (ev) => {
   if (!pendingRequest) return;
   if (!store.me) return out("request-pay-out",
     "Create your Starflow account above first, then pay this request.", false);
+  if (!pendingRequest.amount) {
+    const v = $("request-open-amount").value;
+    if (!(Number(v) > 0)) return out("request-pay-out", "Enter an amount first.", false);
+    pendingRequest.amount = v;
+  }
   ev.target.disabled = true;
   try {
     const { to, amount, note } = pendingRequest;
@@ -1690,6 +1695,14 @@ function adoptSignedIn(me, note) {
   renderAccount(); renderAllLists(); refreshBalance(); loadProfile();
   toast(note);
 }
+$("receive-link").addEventListener("click", () => {
+  if (!store.me) return;
+  const link = `${location.origin}${location.pathname}#request=${store.me.username}`;
+  out("receive-out",
+    `Your pay link — anyone can pay @${esc(store.me.username)} any amount, ` +
+    `no wallet or gas needed on their side:` + linkBox(link, "Scan to pay me"));
+  $("receive-out").scrollIntoView({ behavior: "smooth", block: "center" });
+});
 $("add-device").addEventListener("click", () => {
   if (!store.me) return;
   const link = `${location.origin}${location.pathname}` +
@@ -1786,14 +1799,19 @@ function handleLandingHash() {
     } catch { out("onboard-out", "That sign-in link is damaged.", false); }
   }
   const req = new URLSearchParams(hash);
-  if (req.get("request") && req.get("amount")) {
+  if (req.get("request")) {
     pendingRequest = { to: req.get("request").toLowerCase(),
-      amount: req.get("amount"), note: req.get("note") || "" };
-    $("request-text").innerHTML =
-      `<b>@${esc(pendingRequest.to)} requests ${fmt(pendingRequest.amount)} XLM</b>` +
-      (pendingRequest.note ? ` for “${esc(pendingRequest.note)}”` : "") + ".";
-    $("request-pay-btn").textContent =
-      `Pay ${fmt(pendingRequest.amount)} XLM to @${pendingRequest.to}`;
+      amount: req.get("amount") || "", note: req.get("note") || "" };
+    const open = !pendingRequest.amount;
+    $("request-open-amount").style.display = open ? "" : "none";
+    $("request-open-label").style.display = open ? "" : "none";
+    $("request-text").innerHTML = open
+      ? `<b>Pay @${esc(pendingRequest.to)}</b> — any amount, straight to their username.`
+      : `<b>@${esc(pendingRequest.to)} requests ${fmt(pendingRequest.amount)} XLM</b>` +
+        (pendingRequest.note ? ` for “${esc(pendingRequest.note)}”` : "") + ".";
+    $("request-pay-btn").textContent = open
+      ? `Pay @${pendingRequest.to}`
+      : `Pay ${fmt(pendingRequest.amount)} XLM to @${pendingRequest.to}`;
     showPanel("home"); $("request-panel").style.display = "flex";
     $("request-panel").scrollIntoView({ behavior: "smooth" });
   }

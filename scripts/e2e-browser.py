@@ -358,6 +358,20 @@ with sync_playwright() as pw:
     except Exception as e:
         step("passkey virtual authenticator unavailable", str(e)[:140])
 
+    # 20b. Receive pay link (open amount) + payer lands on it.
+    fresh.click("nav.tabs button[data-panel='home']")
+    fresh.click("#receive-link")
+    wait_text(fresh, "#receive-out", "Your pay link", timeout=30_000)
+    step("receive pay link shown", alice)
+    shot(fresh, "home")
+    payer_ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    payer = payer_ctx.new_page()
+    payer.goto(BASE + f"/#request={alice}", wait_until="networkidle")
+    wait_text(payer, "#request-text", "any amount", timeout=30_000)
+    assert payer.is_visible("#request-open-amount")
+    step("open-amount pay link landing", alice)
+    payer_ctx.close()
+
     # 21. Service worker registered (offline shell + scheduler wake).
     sw = fresh.evaluate(
         "() => navigator.serviceWorker.getRegistration()"

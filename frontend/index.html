@@ -55,6 +55,7 @@
         <div class="who" id="who">No account yet — pick a username to begin.</div>
         <div class="addr" id="addr"></div>
         <div class="acct-actions" id="acct-actions" style="display:none">
+          <button class="chip-btn primary-chip" id="receive-link" type="button">✦ Receive · my pay link</button>
           <button class="chip-btn" id="add-device" type="button">Add another device</button>
           <button class="chip-btn" id="backup-download" type="button">Download backup</button>
           <button class="chip-btn" id="passkey-create" type="button">Protect with passkey</button>
@@ -70,6 +71,8 @@
     </div>
   </div>
 
+
+  <div class="out" id="receive-out"></div>
 
   <div class="account" id="onboard" style="margin-top:14px">
     <div style="flex:1;min-width:240px" id="onboard-form">
@@ -123,6 +126,7 @@
       <p class="sub" style="margin-top:8px">Paying sends real testnet XLM from your Starflow account.
         No account yet? Create one above first — it is sponsored, no gas needed.</p>
     </div>
+    <div><label for="request-open-amount" id="request-open-label" style="display:none">Amount (XLM)</label><input id="request-open-amount" type="number" min="0" step="any" placeholder="10" style="display:none"></div>
     <button class="btn" id="request-pay-btn">Pay this request</button>
     <div class="out" id="request-pay-out" style="flex-basis:100%"></div>
   </div>

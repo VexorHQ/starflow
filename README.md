@@ -222,3 +222,14 @@ Secrets stay in `.env.local` (git-ignored, mode 600).
 ## Round 9
 
 Home / Pay / Payroll / Escrow / Creator / Reputation / Analytics / History / Settings pages — the balance card lives only on Home, no duplicate module navigation under it. Light / dark / system themes (persisted, follows `prefers-color-scheme`), Settings for profile, security, scheduler, assets and contracts, a 60-second guided judge tour, skip link, and unit tests (`npm run test:unit`). Pages creamy CSS verified live.
+
+## Round 10
+
+Receive pay link on Home: one tap makes an open-amount `#request=<username>`
+link + QR — anyone pays any amount to your username, entering the amount on
+the landing panel (fixed-amount requests unchanged). Visual audit desktop +
+mobile, light + dark: base colour painted on `html` (no white flash on
+overscroll), address truncates on one line, styled file-input button, compact
+2-column account actions on mobile, QR caption no longer clipped, balance
+stays right-aligned beside the account actions. E2E covers the receive link
+and the open-amount landing.
