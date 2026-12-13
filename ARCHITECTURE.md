@@ -8,7 +8,7 @@ Everything below runs on Stellar testnet today; contract IDs are in
 
 | Piece | Where | Job |
 |---|---|---|
-| Dashboard | `frontend/index.html` | Single-page app, SDK bundled in `frontend/vendor/` (no CDN). Talks to Horizon + Soroban RPC directly, or through the sponsor service when hosted with it. |
+| Dashboard | `frontend/` (`index.html`, `styles.css`, `js/config.js`, `js/util.js`, `js/app.js`) | Single-page app, SDK bundled in `frontend/vendor/` (no CDN). Talks to Horizon + Soroban RPC directly, or through the sponsor service when hosted with it. |
 | Registry | `contracts/registry` | Username → address. Owner-authorized registration, names unique, one name per account. |
 | Profile | `contracts/profile` | On-chain settings per account: contacts, schedules, tiers, subscriptions, split rules, processed IDs. Browser is only a cache; settings merge on sign-in. |
 | Escrow | `contracts/escrow` | Single-release escrow: create, release, refund after deadline. |
@@ -46,5 +46,8 @@ still needs an open dashboard; a server scheduler is the known gap.
 - Escrow funds sit in the contract, never with Starflow.
 - The sponsor can pay fees and reserves; it cannot move user funds.
 - User keys live in browser local storage in this demo (see SECURITY.md).
-- FLOW is a demo asset with sponsor-provided liquidity; production routes
-  into real assets (USDC, local stablecoins).
+- Tips/payroll settle in XLM, real testnet USDC (Circle issuer, live
+  order-book liquidity), or FLOW, a demo asset with sponsor-provided
+  liquidity. Production would route into mainnet USDC / local stablecoins.
+- Account backup files are passphrase-encrypted (PBKDF2 + AES-GCM);
+  passkey/PRF smart accounts are the production step beyond that.

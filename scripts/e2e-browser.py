@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     page.click("#pay-send")
     txt = wait_text(page, "#pay-out", "claim link")
     link = page.text_content("#pay-out .claimlink").strip()
-    assert page.query_selector("#pay-out .qr canvas"), "claim QR missing"
+    page.wait_for_selector("#pay-out .qr canvas", timeout=30_000)  # QR lib lazy-loads
     step("pay claimable + QR", link.split("#")[0] + "#claim=…")
     shot(page, "pay")
 
@@ -105,6 +105,10 @@ with sync_playwright() as pw:
     bob_page.click("#tip-send")
     txt = wait_text(bob_page, "#tip-out", "FLOW")
     step("tip XLM->FLOW", txt.strip()[:160])
+    bob_page.select_option("#tip-asset", "USDC")
+    bob_page.click("#tip-send")
+    txt = wait_text(bob_page, "#tip-out", "USDC")
+    step("tip XLM->USDC real testnet asset", txt.strip()[:160])
     shot(bob_page, "creator")
 
     # 5. Alice payroll: carol (unknown, claim link) + bob (registered).

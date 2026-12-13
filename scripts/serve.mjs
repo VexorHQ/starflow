@@ -56,10 +56,11 @@ async function onboard({ publicKey, seedXlm = 0 }) {
     .addOperation(S.Operation.beginSponsoringFutureReserves({ sponsoredId: publicKey }))
     .addOperation(S.Operation.createAccount({ destination: publicKey, startingBalance: "0" }));
   if (asset) {
-    builder.addOperation(S.Operation.changeTrust({
-      asset: new S.Asset(asset.flowAsset.code, asset.flowAsset.issuer),
-      source: publicKey,
-    }));
+    for (const a of [asset.flowAsset, asset.usdcAsset]) {
+      if (a) builder.addOperation(S.Operation.changeTrust({
+        asset: new S.Asset(a.code, a.issuer), source: publicKey,
+      }));
+    }
   }
   builder.addOperation(S.Operation.endSponsoringFutureReserves({ source: publicKey }));
   if (seed > 0) {

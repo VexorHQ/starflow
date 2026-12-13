@@ -9,6 +9,7 @@ export const CONFIG = {
 };
 import asset from "../asset.json" with { type: "json" };
 export const flowAsset = asset.flowAsset;
+export const usdcAsset = asset.usdcAsset;
 // Basic per-IP rate limit (per warm instance): onboard 5/hr, feebump 30/hr.
 const hits = new Map();
 export function rateLimit(req, bucket, max) {

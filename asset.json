@@ -13,5 +13,10 @@
     "issue": "da5c186e3d2ac58c5e4048ddc54c936cf7da5dcd35e409accffa2c631cddd774",
     "offer": "129887495881253325c186f704b4670bbb6108de42e634559a2d9e1f8385765b"
   },
-  "updatedAt": "2026-12-13T10:28:22.026Z"
+  "updatedAt": "2026-12-13T10:28:22.026Z",
+  "usdcAsset": {
+    "code": "USDC",
+    "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "note": "Real Stellar testnet USDC (Circle issuer), live order-book liquidity"
+  }
 }

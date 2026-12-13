@@ -179,3 +179,22 @@ Secrets stay in `.env.local` (git-ignored, mode 600).
   module breakdown recomputed purely from on-chain operations + escrow contracts,
   browser activity log deleted; visual pass over every panel (address truncation,
   mobile bottom-nav clearance, stale copy).
+- Round-7 self-review → frontend split from one 2,458-line file into
+  `frontend/index.html` + `styles.css` + `js/config.js` + `js/util.js` +
+  `js/app.js`; tips and payroll can now settle in real testnet USDC
+  (Circle issuer, live order-book liquidity) as well as FLOW; account
+  backup is passphrase-encrypted (PBKDF2 + AES-GCM, round-trip tested in
+  `scripts/test-backup.mjs`) instead of a plaintext secret file; modern
+  UI layer (glass sidebar, gradient brand, panel transitions, focus
+  rings) on top of the night-sky identity. CI definition moved to
+  `.github/workflows/ci.yml`.
+- Round-7b design references (10 UI libraries from @RealMarvelX, adapted
+  in vanilla CSS/JS, no new dependencies) → recordmee: 3D tilt hero
+  balance card; libraries.dev: numbered proof/resource cards; affectui:
+  cursor-spotlight card glow; motion-primitives: shine sweep + panel
+  transitions; shadcn/ui: design tokens, kbd chips, command palette;
+  cult-ui: dynamic-island scheduler pill with live pulse; reactbits:
+  aurora ambient background + star watermark; animate-ui: staggered
+  card entrances; 21st.dev: Ctrl/Cmd+K module palette; skill.lounchpad:
+  reference-first design process instead of designing from zero.
+  All motion respects `prefers-reduced-motion`.
