@@ -35,7 +35,7 @@ if (!reduced) {
 // shadcn / 21st command palette: Ctrl/Cmd+K jumps between modules.
 const panels = [...document.querySelectorAll("nav.tabs button")].map((b) => ({
   name: b.dataset.panel,
-  label: b.textContent.trim(),
+  label: b.querySelector(".nav-label")?.textContent.trim() || b.textContent.trim(),
 }));
 const backdrop = document.createElement("div");
 backdrop.className = "cmdk-backdrop";
@@ -169,24 +169,26 @@ const syncSettings=()=>{const w=document.getElementById("who")?.textContent;
 document.querySelector('nav.tabs button[data-panel="settings"]')
  ?.addEventListener("click",syncSettings);
 
-// Collapsible navigation: desktop sidebar shrinks to an icon rail,
-// mobile bottom-nav slides away. Each state persists separately.
-const navMq=matchMedia("(max-width:860px)");
-const navKey=()=>navMq.matches?"starflow-nav-hidden":"starflow-nav-collapsed";
-const applyNav=()=>{
- const off=localStorage.getItem(navKey())==="1";
- document.body.classList.toggle("nav-collapsed",off&&!navMq.matches);
- document.body.classList.toggle("nav-hidden",off&&navMq.matches);
- const d=document.getElementById("nav-toggle"),m=document.getElementById("nav-toggle-mobile");
- if(d){d.setAttribute("aria-expanded",String(!off));d.textContent=off?"›":"‹";
-  d.setAttribute("aria-label",off?"Expand navigation":"Collapse navigation");
-  d.title=off?"Expand navigation":"Collapse navigation";}
- if(m){m.setAttribute("aria-expanded",String(!off));
-  m.textContent=off?"⌃ Show menu":"⌄ Hide menu";
-  m.setAttribute("aria-label",off?"Show navigation":"Hide navigation");}};
-const toggleNav=()=>{const k=navKey();
- localStorage.setItem(k,localStorage.getItem(k)==="1"?"0":"1");applyNav();};
-document.getElementById("nav-toggle")?.addEventListener("click",toggleNav);
-document.getElementById("nav-toggle-mobile")?.addEventListener("click",toggleNav);
-navMq.addEventListener?.("change",applyNav);
-applyNav();
+// Hamburger side drawer: three-line button toggles a left drawer
+// over a scrim (desktop + mobile). Closed by default so nothing
+// obstructs the content; Esc / scrim / picking a module closes it.
+const navBtn=document.getElementById("nav-toggle");
+const sidebar=document.getElementById("sidebar");
+const setNav=(open)=>{
+ document.body.classList.toggle("nav-open",open);
+ navBtn?.setAttribute("aria-expanded",String(open));
+ navBtn?.setAttribute("aria-label",open?"Close navigation":"Open navigation");
+ if(sidebar) sidebar.inert=!open;};
+const navOpen=()=>document.body.classList.contains("nav-open");
+navBtn?.addEventListener("click",()=>setNav(!navOpen()));
+document.getElementById("nav-scrim")?.addEventListener("click",()=>setNav(false));
+document.addEventListener("keydown",(e)=>{
+ if(e.key==="Escape"&&navOpen()){setNav(false);navBtn?.focus();}});
+document.querySelectorAll("nav.tabs button").forEach(b=>
+ b.addEventListener("click",()=>setNav(false)));
+document.getElementById("start-tour")?.addEventListener("click",()=>setNav(false));
+document.getElementById("topbar-home")?.addEventListener("click",()=>{
+ setNav(false);
+ document.querySelector('nav.tabs button[data-panel="home"]')?.click();
+ scrollTo({top:0,behavior:reduced?"auto":"smooth"});});
+setNav(false);

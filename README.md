@@ -47,7 +47,9 @@ Repo: https://github.com/VexorHQ/starflow
   plus escrows read directly from both escrow contracts. The same score in any
   browser; anyone can recompute it. Analytics uses the same classification.
 
-One dashboard holds all of it — sidebar navigation on desktop, bottom nav on mobile:
+One dashboard holds all of it — a hamburger (three-line) button opens a side
+drawer with every module on desktop and mobile, closed by default so nothing
+obstructs the content:
 username onboarding, multi-asset balance, and a history that shows people as
 usernames instead of 56-character addresses. Contacts, schedules, tiers, subscriptions
 and split settings live on-chain in the **profile contract** (`contracts/profile`,
@@ -250,3 +252,18 @@ Compact + mobile app shell: denser spacing/typography/cards with every
 feature kept; on mobile a sticky top bar, native-feel bottom tab bar
 (all 9 modules, safe-area aware), page transitions, large touch
 targets, and PWA standalone metadata (`viewport-fit=cover`).
+
+## Hamburger side drawer
+
+Navigation is now a left side drawer behind a three-line hamburger button
+(top-left pill with the Starflow logo), the same on desktop and mobile.
+The drawer slides in over a blurred scrim, the three lines morph into an
+X, and it closes via the button, the scrim, Esc, or picking a module.
+Content never shifts and starts unobstructed; theme, judge tour and
+scheduler status live inside the drawer. E2E asserts closed-by-default,
+all 9 modules reachable in the drawer at 390px, scrim/Esc close, and
+screenshots open/closed on desktop + mobile. Detail pass: each drawer
+item carries an icon chip, a one-line sublabel, an active badge dot +
+indicator bar, and a staggered entrance; creamy grain texture, inner
+top highlights and diffuse shadows run through the drawer and the
+whole UI (heading accents, chip/stat depth), calm rather than busy.

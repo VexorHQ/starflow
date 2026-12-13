@@ -570,3 +570,166 @@ body.nav-collapsed .brand-logo{width:44px;height:44px;flex-basis:44px}
   .brand-logo{width:34px;height:34px;flex-basis:34px;border-radius:10px}
   .brand::after{margin-left:2px}
 }
+
+/* Hamburger side drawer (Junes): three-line button opens a left
+   drawer over a scrim; closed, nothing obstructs the content.
+   Same pattern desktop + mobile, replaces icon rail + bottom nav. */
+.shell{grid-template-columns:1fr;max-width:1060px;padding:96px 22px 56px}
+.topbar{position:fixed;top:14px;left:14px;z-index:90;display:flex;align-items:center;
+  gap:4px;background:var(--milk-strong);backdrop-filter:blur(18px) saturate(1.25);
+  -webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.9);
+  border-radius:999px;padding:5px 16px 5px 5px;box-shadow:var(--shadow-lift)}
+html[data-theme="dark"] .topbar{border-color:rgba(240,200,140,.28)}
+.hamburger{width:46px;height:46px;flex:0 0 46px;border:0;border-radius:50%;
+  background:linear-gradient(140deg,var(--amber-soft),#f7ddae);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  transition:transform .25s,background .25s;-webkit-tap-highlight-color:transparent}
+html[data-theme="dark"] .hamburger{background:linear-gradient(140deg,#5a3d1c,#4a3319)}
+.hamburger:hover{transform:scale(1.07)}
+.hamburger:active{transform:scale(.94)}
+.ham-line{display:block;width:20px;height:2.6px;border-radius:99px;background:var(--ink);
+  transition:transform .38s cubic-bezier(.3,.8,.3,1),opacity .25s}
+body.nav-open .ham-line:nth-child(1){transform:translateY(7.6px) rotate(45deg)}
+body.nav-open .ham-line:nth-child(2){opacity:0;transform:scaleX(.2)}
+body.nav-open .ham-line:nth-child(3){transform:translateY(-7.6px) rotate(-45deg)}
+.topbar-brand{display:flex;align-items:center;gap:9px;border:0;background:transparent;
+  font:inherit;font-family:var(--serif);font-size:1.22rem;font-weight:700;color:var(--ink);
+  cursor:pointer;padding:4px 2px;border-radius:999px}
+.topbar-brand img{border-radius:10px;box-shadow:0 6px 16px rgba(201,122,18,.3)}
+.topbar-net{font-family:var(--font);font-size:.64rem;font-weight:750;letter-spacing:.07em;
+  text-transform:uppercase;background:var(--amber-soft);color:#7c520c;
+  padding:3px 9px;border-radius:999px}
+html[data-theme="dark"] .topbar-net{color:#f0c46a}
+.nav-scrim{position:fixed;inset:0;z-index:80;background:rgba(62,42,20,.38);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .38s ease}
+body.nav-open .nav-scrim{opacity:1;pointer-events:auto}
+body.nav-open{overflow:hidden}
+.sidebar{position:fixed;left:0;top:0;bottom:0;z-index:85;width:min(302px,87vw);
+  transform:translateX(-106%);visibility:hidden;
+  transition:transform .44s cubic-bezier(.3,.85,.3,1),visibility 0s linear .44s}
+body.nav-open .sidebar{transform:translateX(0);visibility:visible;
+  transition:transform .44s cubic-bezier(.3,.85,.3,1)}
+.side-inner{position:static;height:100%;max-height:none;overflow-y:auto;
+  border-radius:0 28px 28px 0;border-left:0;padding:94px 18px 24px;
+  background:var(--milk-strong);backdrop-filter:blur(20px) saturate(1.2);
+  -webkit-backdrop-filter:blur(20px)}
+.sidebar .brand{display:none} /* logo + name live in the topbar pill */
+.brand-sub{margin-top:0}
+@media (max-width:860px){
+  .shell{padding:88px 12px 44px}
+  .topbar{top:calc(10px + env(safe-area-inset-top));left:12px}
+  .sidebar{margin:0}
+  .side-inner{padding:calc(86px + env(safe-area-inset-top)) 16px
+    calc(22px + env(safe-area-inset-bottom));
+    background:var(--milk-strong);backdrop-filter:blur(20px);
+    -webkit-backdrop-filter:blur(20px)}
+  .brand::after{content:none}
+  .brand-sub{display:block}
+  nav.tabs{position:static;flex-direction:column;flex-wrap:nowrap;overflow:visible;
+    background:transparent;border:0;box-shadow:none;padding:0;gap:4px;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
+  nav.tabs button{flex:none;width:100%;flex-direction:row;justify-content:flex-start;
+    gap:11px;font-size:.98rem;padding:9px 12px;min-height:50px;border-radius:15px;
+    white-space:normal}
+  nav.tabs button .ico{width:30px;height:30px;flex-basis:30px}
+  .side-foot{display:block}
+  .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+  .tour-card{bottom:24px}
+}
+@media (prefers-reduced-motion:reduce){
+  .sidebar,.nav-scrim,.ham-line{transition:none!important}
+}
+/* Drawer stacking fix: .shell z-index:1 trapped the fixed drawer
+   under the scrim blur; mobile side-inner was still the old flex
+   top bar, squeezing drawer children into a row. */
+.shell{z-index:auto}
+.side-inner{display:block}
+
+/* Detail pass (Junes): drawer + whole UI micro-detail, calm not busy.
+   Sublabels, active badge + indicator bar, staggered item entrance,
+   creamy grain texture, soft inner highlights, diffuse shadows. */
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  opacity:.5;background-image:radial-gradient(rgba(160,115,55,.07) 1px,transparent 1.4px);
+  background-size:22px 22px}
+html[data-theme="dark"] body::before{
+  background-image:radial-gradient(rgba(240,200,140,.06) 1px,transparent 1.4px)}
+.topbar{box-shadow:0 18px 42px rgba(146,104,52,.22),inset 0 1px 0 rgba(255,255,255,.9)}
+html[data-theme="dark"] .topbar{box-shadow:0 18px 42px rgba(0,0,0,.5),
+  inset 0 1px 0 rgba(240,200,140,.25)}
+.hamburger{box-shadow:inset 0 1px 0 rgba(255,255,255,.85),
+  inset 0 -2px 5px rgba(201,122,18,.25),0 6px 16px rgba(201,122,18,.25)}
+.ham-line{background:linear-gradient(90deg,#8a5a10,var(--amber))}
+html[data-theme="dark"] .ham-line{background:linear-gradient(90deg,#f0c46a,#e8a33d)}
+.sidebar{filter:drop-shadow(24px 0 44px rgba(120,80,30,.28))}
+.side-inner{border-right:1px solid rgba(201,122,18,.22);
+  background-image:radial-gradient(rgba(160,115,55,.06) 1px,transparent 1.4px),
+  linear-gradient(165deg,var(--milk-strong),rgba(253,240,214,.96));
+  background-size:20px 20px,100% 100%;
+  scrollbar-width:thin;scrollbar-color:rgba(201,122,18,.45) transparent}
+html[data-theme="dark"] .side-inner{
+  background-image:radial-gradient(rgba(240,200,140,.05) 1px,transparent 1.4px),
+  linear-gradient(165deg,rgba(51,38,26,.98),rgba(38,28,19,.98));
+  background-size:20px 20px,100% 100%}
+.brand-sub{position:relative;padding-bottom:14px}
+.brand-sub::after{content:"✦";position:absolute;left:0;bottom:-4px;
+  color:var(--amber);font-size:.72rem}
+.brand-sub::before{content:"";position:absolute;left:20px;right:0;bottom:2px;
+  border-top:1px dashed var(--line-2)}
+nav.tabs button{gap:12px;padding:9px 12px;min-height:56px}
+nav.tabs button::before{content:"";position:absolute;left:0;top:50%;width:4px;
+  height:0;border-radius:99px;background:linear-gradient(var(--amber-2),var(--amber));
+  transform:translateY(-50%);transition:height .3s cubic-bezier(.3,.8,.3,1)}
+nav.tabs button[aria-selected="true"]::before{height:58%}
+nav.tabs button .ico{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),
+  0 4px 10px rgba(146,104,52,.10)}
+nav.tabs button[aria-selected="true"] .ico{
+  background:linear-gradient(140deg,var(--amber-2),var(--amber));
+  box-shadow:0 8px 18px rgba(201,122,18,.38),inset 0 1px 0 rgba(255,255,255,.5)}
+.nav-text{display:flex;flex-direction:column;gap:0;flex:1;min-width:0;line-height:1.25}
+.nav-label{font-weight:700}
+.nav-sub{font-size:.74rem;font-weight:550;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav.tabs button[aria-selected="true"] .nav-sub{color:#96600c}
+html[data-theme="dark"] nav.tabs button[aria-selected="true"] .nav-sub{color:#f0c46a}
+.nav-badge{width:9px;height:9px;flex:0 0 9px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#ffd98a,var(--amber));
+  box-shadow:0 0 0 4px rgba(240,176,74,.22),0 2px 6px rgba(201,122,18,.45);
+  opacity:0;transform:scale(.3);transition:opacity .3s,transform .35s cubic-bezier(.3,1.4,.4,1)}
+nav.tabs button[aria-selected="true"] .nav-badge{opacity:1;transform:scale(1)}
+@keyframes navItemIn{from{opacity:0;transform:translateX(-16px)}
+  to{opacity:1;transform:none}}
+body.nav-open nav.tabs button{animation:navItemIn .42s cubic-bezier(.22,1,.36,1) both}
+body.nav-open nav.tabs button:nth-child(1){animation-delay:.05s}
+body.nav-open nav.tabs button:nth-child(2){animation-delay:.09s}
+body.nav-open nav.tabs button:nth-child(3){animation-delay:.13s}
+body.nav-open nav.tabs button:nth-child(4){animation-delay:.17s}
+body.nav-open nav.tabs button:nth-child(5){animation-delay:.21s}
+body.nav-open nav.tabs button:nth-child(6){animation-delay:.25s}
+body.nav-open nav.tabs button:nth-child(7){animation-delay:.29s}
+body.nav-open nav.tabs button:nth-child(8){animation-delay:.33s}
+body.nav-open nav.tabs button:nth-child(9){animation-delay:.37s}
+.net::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--good);margin-right:7px;vertical-align:1px;
+  box-shadow:0 0 0 3px rgba(46,125,79,.18)}
+.theme-row button[aria-pressed="true"]{box-shadow:0 8px 18px rgba(201,122,18,.32),
+  inset 0 1px 0 rgba(255,255,255,.45)}
+/* Whole-UI detail: inner top highlight, heading accent, chip depth. */
+.card,.panel,.account{box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.85)}
+html[data-theme="dark"] .card,html[data-theme="dark"] .panel,
+html[data-theme="dark"] .account{box-shadow:var(--shadow),
+  inset 0 1px 0 rgba(240,200,140,.16)}
+.panel h2{position:relative;padding-bottom:10px}
+.panel h2::after{content:"";position:absolute;left:0;bottom:0;width:52px;height:4px;
+  border-radius:99px;background:linear-gradient(90deg,var(--amber-2),transparent)}
+.chip-btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 3px 9px rgba(146,104,52,.08)}
+html[data-theme="dark"] .chip-btn{box-shadow:inset 0 1px 0 rgba(240,200,140,.18)}
+.stat,.history li{box-shadow:0 8px 20px rgba(146,104,52,.08),
+  inset 0 1px 0 rgba(255,255,255,.85)}
+@media (max-width:860px){
+  nav.tabs button{min-height:56px;font-size:.98rem}
+  .nav-sub{font-size:.72rem}
+}
+@media (prefers-reduced-motion:reduce){
+  body.nav-open nav.tabs button{animation:none!important}
+}

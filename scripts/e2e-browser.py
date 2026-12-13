@@ -47,6 +47,20 @@ def shot(page, name):
     step(f"screenshot-{name}.png")
 
 
+def nav_click(page, panel):
+    """Open the hamburger drawer (if closed), then pick a module."""
+    if not page.evaluate("() => document.body.classList.contains('nav-open')"):
+        page.click("#nav-toggle")
+        page.wait_for_function(
+            "() => document.body.classList.contains('nav-open')", timeout=15_000)
+        page.wait_for_function(
+            "() => document.querySelector('.sidebar')"
+            ".getBoundingClientRect().left >= -1", timeout=15_000)
+    page.click(f"nav.tabs button[data-panel='{panel}']")
+    page.wait_for_function(
+        "() => !document.body.classList.contains('nav-open')", timeout=15_000)
+
+
 proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
 proxy_cfg = None
 if proxy:
@@ -75,7 +89,7 @@ with sync_playwright() as pw:
     wait_text(page, "#balance", "100")
     step("balance seeded", page.text_content("#balance"))
 
-    page.click("nav.tabs button[data-panel='pay']")
+    nav_click(page, "pay")
     # 2. Pay unknown username -> claim link (+ QR + copy button).
     page.fill("#pay-to", bob)
     page.fill("#pay-amount", "25")
@@ -103,7 +117,7 @@ with sync_playwright() as pw:
     shot(bob_page, "claim")
 
     # 4. Bob tips Alice in FLOW (path payment, quoted).
-    bob_page.click("nav.tabs button[data-panel='creator']")
+    nav_click(bob_page, "creator")
     bob_page.fill("#tip-to", alice)
     bob_page.fill("#tip-amount", "5")
     bob_page.select_option("#tip-asset", "FLOW")
@@ -117,7 +131,7 @@ with sync_playwright() as pw:
     shot(bob_page, "creator")
 
     # 5. Alice payroll: carol (unknown, claim link) + bob (registered).
-    page.click("nav.tabs button[data-panel='payroll']")
+    nav_click(page, "payroll")
     page.fill("#payroll-list", f"{carol}, 10\n{bob}, 10")
     page.click("#payroll-send")
     txt = wait_text(page, "#payroll-out", "Payroll done")
@@ -129,7 +143,7 @@ with sync_playwright() as pw:
     shot(page, "payroll")
 
     # 6. Alice escrows to Bob and releases (v1 contract).
-    page.click("nav.tabs button[data-panel='escrow']")
+    nav_click(page, "escrow")
     page.fill("#escrow-to", bob)
     page.fill("#escrow-amount", "10")
     page.click("#escrow-create")
@@ -141,7 +155,7 @@ with sync_playwright() as pw:
     step("escrow release", txt.strip()[:120])
 
     # 7. History shows usernames.
-    page.click("nav.tabs button[data-panel='history']")
+    nav_click(page, "history")
     page.click("#history-load")
     page.wait_for_function(
         "() => document.querySelectorAll('#history-list li').length > 2",
@@ -151,7 +165,7 @@ with sync_playwright() as pw:
     shot(page, "history")
 
     # 8. Contacts: save bob, chip appears.
-    page.click("nav.tabs button[data-panel='pay']")
+    nav_click(page, "pay")
     page.fill("#pay-to", bob)
     page.click("#contact-save")
     wait_text(page, "#contact-list", bob)
@@ -182,7 +196,7 @@ with sync_playwright() as pw:
 
     # 11. FLOW payroll: registered bob (path payment) + unregistered dave
     #     (FLOW claim link), then scheduled payroll run.
-    page.click("nav.tabs button[data-panel='payroll']")
+    nav_click(page, "payroll")
     page.fill("#payroll-list", f"{bob}, 4, FLOW\n{dave}, 3, FLOW")
     page.evaluate("() => { document.querySelector('#payroll-out').textContent = ''; }")
     page.click("#payroll-send")
@@ -211,7 +225,7 @@ with sync_playwright() as pw:
 
     # 13. Milestone escrow v2: create 4+6, release #1, dispute,
     #     arbiter Carol resolves to the freelancer.
-    page.click("nav.tabs button[data-panel='escrow']")
+    nav_click(page, "escrow")
     page.fill("#ms-to", bob)
     page.fill("#ms-arbiter", carol)
     page.fill("#ms-amounts", "4, 6")
@@ -227,7 +241,7 @@ with sync_playwright() as pw:
     txt = wait_text(page, "#ms-action-out", "Dispute raised")
     step("dispute raised", re.sub(r"\s+", " ", txt.strip())[:140])
     carol_page.goto(BASE, wait_until="networkidle")
-    carol_page.click("nav.tabs button[data-panel='escrow']")
+    nav_click(carol_page, "escrow")
     carol_page.fill("#ms-id", ms_id)
     carol_page.click("#ms-resolve-ben")
     txt = wait_text(carol_page, "#ms-action-out", "Arbiter decision")
@@ -238,7 +252,7 @@ with sync_playwright() as pw:
     shot(page, "escrow")
 
     # 14. Creator tier (Alice) + subscription (Bob pays first period).
-    page.click("nav.tabs button[data-panel='creator']")
+    nav_click(page, "creator")
     page.fill("#tier-name", "Supporter")
     page.fill("#tier-price", "2")
     page.fill("#tier-perks", "early videos")
@@ -246,7 +260,7 @@ with sync_playwright() as pw:
     txt = wait_text(page, "#tier-out", "is live")
     step("creator tier created", txt.strip()[:120])
     bob_page.goto(BASE, wait_until="networkidle")
-    bob_page.click("nav.tabs button[data-panel='creator']")
+    nav_click(bob_page, "creator")
     bob_page.fill("#sub-to", alice)
     bob_page.fill("#sub-tier", "Supporter")
     bob_page.fill("#sub-price", "2")
@@ -270,12 +284,12 @@ with sync_playwright() as pw:
     step("creator analytics", re.sub(r"\s+", " ", txt.strip())[:180])
 
     # 16. Reputation + analytics dashboards.
-    page.click("nav.tabs button[data-panel='reputation']")
+    nav_click(page, "reputation")
     page.click("#reputation-load")
     txt = wait_text(page, "#reputation-body", "Computed entirely on-chain", timeout=180_000)
     step("reputation", re.sub(r"\s+", " ", txt.strip())[:200])
     shot(page, "reputation")
-    page.click("nav.tabs button[data-panel='analytics']")
+    nav_click(page, "analytics")
     page.click("#analytics-load")
     txt = wait_text(page, "#analytics-body", "Volume by module", timeout=180_000)
     step("analytics", re.sub(r"\s+", " ", txt.strip())[:200])
@@ -299,7 +313,7 @@ with sync_playwright() as pw:
     page.evaluate("() => window.starflowSyncIdle()")
     # Sign in like a person: "Add another device" link, opened in a
     # fresh browser context. No secret copied by hand.
-    page.click("nav.tabs button[data-panel='home']")
+    nav_click(page, "home")
     page.click("#add-device")
     wait_text(page, "#onboard-out", "Open this on your other device")
     signin_link = page.evaluate(
@@ -316,10 +330,10 @@ with sync_playwright() as pw:
     step("scheduler status visible", fresh.text_content("#scheduler-status"))
     wait_text(fresh, "#contact-list", bob, timeout=60_000)
     step("profile contacts reloaded on-chain in fresh browser", bob)
-    fresh.click("nav.tabs button[data-panel='creator']")
+    nav_click(fresh, "creator")
     wait_text(fresh, "#tier-list", "Supporter", timeout=60_000)
     step("profile tiers reloaded on-chain in fresh browser", "Supporter")
-    fresh.click("nav.tabs button[data-panel='pay']")
+    nav_click(fresh, "pay")
     wait_text(fresh, "#rec-list", bob, timeout=60_000)
     step("profile recurring schedule reloaded on-chain", bob)
 
@@ -367,7 +381,7 @@ with sync_playwright() as pw:
         step("passkey virtual authenticator unavailable", str(e)[:140])
 
     # 20b. Receive pay link (open amount) + payer lands on it.
-    fresh.click("nav.tabs button[data-panel='home']")
+    nav_click(fresh, "home")
     fresh.click("#receive-link")
     wait_text(fresh, "#receive-out", "Your pay link", timeout=30_000)
     step("receive pay link shown", alice)
@@ -386,8 +400,8 @@ with sync_playwright() as pw:
         ".then(r => r ? r.scope : 'none')")
     step("service worker registered", str(sw))
 
-    # 22. Dashboard (pay panel) + mobile 390px bottom-nav, no overflow.
-    page.click("nav.tabs button[data-panel='pay']")
+    # 22. Dashboard + mobile 390px hamburger drawer, no overflow.
+    nav_click(page, "pay")
     shot(page, "dashboard")
     mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})
     mob = mob_ctx.new_page()
@@ -395,63 +409,74 @@ with sync_playwright() as pw:
     overflow = mob.evaluate(
         "() => document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"mobile horizontal overflow: {overflow}px"
+    # Drawer closed by default: fully off the left edge, content clear.
+    closed = mob.evaluate(
+        "() => document.querySelector('.sidebar').getBoundingClientRect().right")
+    assert closed <= 0, f"mobile drawer not closed by default: right={closed}"
+    assert mob.is_visible("#nav-toggle"), "hamburger not visible on mobile"
+    mob.screenshot(path="screenshot-mobile-nav-closed.png")
+    mob.click("#nav-toggle")
+    mob.wait_for_function(
+        "() => document.body.classList.contains('nav-open')", timeout=15_000)
+    mob.wait_for_function(
+        "() => document.querySelector('.sidebar')"
+        ".getBoundingClientRect().left >= -1", timeout=15_000)
     nav_btns = mob.evaluate(
         "() => [...document.querySelectorAll('nav.tabs button')].map(b => {"
         "const r = b.getBoundingClientRect();"
-        "return {p: b.dataset.panel, l: r.left, r: r.right, t: r.top, b: r.bottom}})") 
+        "return {p: b.dataset.panel, l: r.left, r: r.right, t: r.top, b: r.bottom}})")
     assert len(nav_btns) == 9, nav_btns
     for btn in nav_btns:
-        assert 0 <= btn["l"] and btn["r"] <= 390, f"nav cut off: {btn}"
-        assert btn["t"] >= 600, f"nav not at bottom: {btn}"
-    step("mobile nav all 9 menus visible", str([b["p"] for b in nav_btns]))
+        assert 0 <= btn["l"] and btn["r"] <= 390, f"drawer item cut off: {btn}"
+    assert mob.get_attribute("#nav-toggle", "aria-expanded") == "true"
+    step("mobile drawer all 9 menus visible", str([b["p"] for b in nav_btns]))
+    mob.screenshot(path="screenshot-mobile-nav-open.png")
     mob.click("nav.tabs button[data-panel='payroll']")
+    mob.wait_for_function(
+        "() => !document.body.classList.contains('nav-open')", timeout=15_000)
     assert mob.is_visible("#panel-payroll")
-    step("mobile 390px bottom nav", f"overflow={overflow}px")
+    step("mobile drawer pick closes it", f"overflow={overflow}px")
     mob.screenshot(path="screenshot-mobile.png", full_page=True)
     step("screenshot-mobile.png")
 
-    # 23. Collapsible nav: desktop icon rail + mobile hide/show, persisted.
-    page.click("nav.tabs button[data-panel='home']")
-    page.screenshot(path="screenshot-nav-expanded.png")
+    # 23. Desktop hamburger drawer: open/close, scrim, Esc, reload.
     page.bring_to_front()
+    nav_click(page, "home")
+    page.wait_for_timeout(600)
+    page.screenshot(path="screenshot-nav-closed.png")
+    main_w = page.evaluate(
+        "() => document.querySelector('main').getBoundingClientRect().width")
     page.click("#nav-toggle")
+    page.wait_for_function(
+        "() => document.body.classList.contains('nav-open')", timeout=15_000)
     page.wait_for_function(
         "() => document.querySelector('.sidebar')"
-        ".getBoundingClientRect().width < 120", timeout=15_000)
-    assert page.evaluate("() => document.body.classList.contains('nav-collapsed')")
-    rail_w = page.evaluate(
-        "() => document.querySelector('.sidebar').getBoundingClientRect().width")
-    assert rail_w < 120, f"sidebar did not collapse: {rail_w}px"
-    page.reload(wait_until="networkidle")
-    assert page.evaluate("() => document.body.classList.contains('nav-collapsed')"), \
-        "collapsed state not persisted"
-    page.screenshot(path="screenshot-nav-collapsed.png")
-    step("desktop nav collapse persisted", f"rail={rail_w:.0f}px")
+        ".getBoundingClientRect().left >= -1", timeout=15_000)
+    drawer = page.evaluate(
+        "() => {const r = document.querySelector('.sidebar')"
+        ".getBoundingClientRect(); return {l: r.left, w: r.width}}")
+    assert drawer["l"] == 0 and 260 <= drawer["w"] <= 330, drawer
+    main_w_open = page.evaluate(
+        "() => document.querySelector('main').getBoundingClientRect().width")
+    assert abs(main_w_open - main_w) < 2, "drawer shifted the content"
+    page.screenshot(path="screenshot-nav-open.png")
+    step("desktop drawer open", f"w={drawer['w']:.0f}px content unshifted")
+    page.mouse.click(1050, 320)  # scrim
+    page.wait_for_function(
+        "() => !document.body.classList.contains('nav-open')", timeout=15_000)
+    step("desktop drawer scrim close")
     page.click("#nav-toggle")
     page.wait_for_function(
-        "() => !document.body.classList.contains('nav-collapsed')",
-        timeout=15_000)
-    step("desktop nav expand")
-    mob.bring_to_front()
-    mob.click("#nav-toggle-mobile")
-    mob.wait_for_function(
-        "() => document.body.classList.contains('nav-hidden')", timeout=15_000)
-    mob.wait_for_function(
-        "() => document.querySelector('nav.tabs')"
-        ".getBoundingClientRect().top >= 844", timeout=15_000)
-    nav_top = mob.evaluate(
-        "() => document.querySelector('nav.tabs').getBoundingClientRect().top")
-    assert nav_top >= 844, f"mobile nav still visible: top={nav_top}"
-    mob.screenshot(path="screenshot-mobile-nav-hidden.png")
-    step("mobile nav hidden", f"top={nav_top:.0f}")
-    mob.click("#nav-toggle-mobile")
-    mob.wait_for_function(
-        "() => !document.body.classList.contains('nav-hidden')", timeout=15_000)
-    mob.wait_for_function(
-        "() => document.querySelector('nav.tabs')"
-        ".getBoundingClientRect().top < 844", timeout=15_000)
-    mob.screenshot(path="screenshot-mobile-nav-shown.png")
-    step("mobile nav shown again")
+        "() => document.body.classList.contains('nav-open')", timeout=15_000)
+    page.keyboard.press("Escape")
+    page.wait_for_function(
+        "() => !document.body.classList.contains('nav-open')", timeout=15_000)
+    step("desktop drawer Esc close")
+    page.reload(wait_until="networkidle")
+    assert not page.evaluate(
+        "() => document.body.classList.contains('nav-open')"), \
+        "drawer must start closed after reload"
+    step("drawer closed by default after reload")
 
     browser.close()
 
