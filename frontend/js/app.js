@@ -1,6 +1,7 @@
 import { CONFIG, FLOW, USDC, ASSETS, HORIZON, RPC_URL, PASSPHRASE, NATIVE_SAC } from "./config.js";
 import "./alive.js";
 import { $, lsGet, esc, fmt, fmtDate, b64, unb64, backupKey } from "./util.js";
+import { createPasskeyVault, unlockPasskeyVault, hasPasskeyVault, passkeySupported } from "./passkey.js";
 const StellarSdk = window.StellarSdk;
 
 // Same-origin proxy (see scripts/serve.mjs); production can point these
@@ -21,6 +22,7 @@ const SYNC_KEYS = {
   "starflow-split": "split",
   "starflow-split-processed": "split_done",
   "starflow-ms-escrows": "ms_escrows",
+  "starflow-sent-claims": "sent_claims",
 };
 let syncChain = Promise.resolve();
 const syncTimers = {};
@@ -566,7 +568,7 @@ $("claim-btn").addEventListener("click", async (ev) => {
 });
 
 // Pay a registered username directly, or lock a claimable balance + link.
-async function payOp(username, amount, assetCode = "XLM") {
+async function payOp(username, amount, assetCode = "XLM", expirySecs = 0) {
   const asset = ASSETS[assetCode] || StellarSdk.Asset.native();
   const known = await resolveUsername(username);
   if (known) {
@@ -592,13 +594,26 @@ async function payOp(username, amount, assetCode = "XLM") {
     })], link: null };
   }
   const claimKp = StellarSdk.Keypair.random();
+  // Expiring claim links: recipient may claim before the deadline,
+  // sender may reclaim after it — both predicates live on-chain in
+  // the claimable balance, so unclaimed money is never stuck.
+  const claimants = expirySecs > 0
+    ? [new StellarSdk.Claimant(claimKp.publicKey(),
+        StellarSdk.Claimant.predicateBeforeRelativeTime(String(expirySecs))),
+       new StellarSdk.Claimant(myKeypair().publicKey(),
+        StellarSdk.Claimant.predicateNot(
+          StellarSdk.Claimant.predicateBeforeRelativeTime(String(expirySecs))))]
+    : [new StellarSdk.Claimant(claimKp.publicKey(),
+        StellarSdk.Claimant.predicateUnconditional())];
   const claimOp = StellarSdk.Operation.createClaimableBalance({
-    asset, amount: String(amount),
-    claimants: [new StellarSdk.Claimant(claimKp.publicKey(),
-      StellarSdk.Claimant.predicateUnconditional())],
+    asset, amount: String(amount), claimants,
   });
   const link = `${location.origin}${location.pathname}#claim=${claimKp.secret()}&for=${username}`;
-  if (assetCode === "XLM") return { ops: [claimOp], link };
+  const claimMeta = { id: Date.now() + "-" + username, to: username,
+    amount: String(amount), asset: assetCode,
+    expiresAt: expirySecs > 0 ? Date.now() + expirySecs * 1000 : null,
+    claimant: claimKp.publicKey() };
+  if (assetCode === "XLM") return { ops: [claimOp], link, claimMeta };
   // FLOW for someone without an account: convert XLM -> FLOW to yourself
   // first (same transaction, ops run in order), then lock that FLOW in a
   // claimable balance. Their sponsored onboarding adds the FLOW trustline,
@@ -616,13 +631,54 @@ async function payOp(username, amount, assetCode = "XLM") {
     sendAsset: StellarSdk.Asset.native(), sendAmount: xlmIn,
     destination: me, destAsset: asset, destMin: String(amount), path,
   });
-  return { ops: [convertOp, claimOp], link, converted: true };
+  return { ops: [convertOp, claimOp], link, claimMeta, converted: true };
 }
 
-async function sendPay(to, amount) {
-  const { ops, link } = await payOp(to, amount);
+async function sendPay(to, amount, expirySecs = 0) {
+  const { ops, link, claimMeta } = await payOp(to, amount, "XLM", expirySecs);
   const res = await buildAndSubmit(ops);
+  if (claimMeta) {
+    const sent = lsGet("starflow-sent-claims", []);
+    sent.unshift({ ...claimMeta, hash: res.hash });
+    lsSet("starflow-sent-claims", sent.slice(0, 24));
+    renderSentClaims();
+  }
   return { hash: res.hash, link };
+}
+function renderSentClaims() {
+  const el = $("sent-claims"); if (!el) return;
+  const sent = lsGet("starflow-sent-claims", []);
+  el.innerHTML = sent.length ? sent.map((c) => {
+    const expired = c.expiresAt && Date.now() > c.expiresAt;
+    return `<div class="card"><h4>${fmt(c.amount)} ${esc(c.asset)} to @${esc(c.to)}</h4>
+      <p>${c.expiresAt ? (expired ? "Expired — reclaimable by you."
+        : "Expires " + fmtDate(c.expiresAt)) : "No expiry."}</p>
+      ${expired ? `<button class="btn small" type="button" data-reclaim="${esc(c.id)}">Reclaim my money</button>` : ""}
+      <div class="out" id="reclaim-out-${esc(c.id)}"></div></div>`;
+  }).join("")
+    : `<div class="empty">No claim links sent yet. Pay a username that has no account and the link shows up here, with its expiry.</div>`;
+  el.querySelectorAll("[data-reclaim]").forEach((b) =>
+    b.addEventListener("click", () => reclaimClaim(b.dataset.reclaim)));
+}
+async function reclaimClaim(id) {
+  const c = lsGet("starflow-sent-claims", []).find((x) => x.id === id);
+  if (!c) return;
+  const outId = "reclaim-out-" + id;
+  try {
+    const page = await horizon.claimableBalances()
+      .claimant(myKeypair().publicKey()).limit(50).call();
+    const bal = page.records.find((r) =>
+      r.sponsor === myKeypair().publicKey() &&
+      r.claimants.some((cl) => cl.destination === c.claimant));
+    if (!bal) throw new Error("Nothing to reclaim — already claimed or reclaimed.");
+    const res = await buildAndSubmit([
+      StellarSdk.Operation.claimClaimableBalance({ balanceId: bal.id })]);
+    lsSet("starflow-sent-claims",
+      lsGet("starflow-sent-claims", []).filter((x) => x.id !== id));
+    out(outId, `Reclaimed ${fmt(c.amount)} ${esc(c.asset)}. ` +
+      `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
+    renderSentClaims(); await refreshBalance();
+  } catch (e) { out(outId, errText(e), false); }
 }
 
 $("pay-send").addEventListener("click", async (ev) => {
@@ -631,7 +687,7 @@ $("pay-send").addEventListener("click", async (ev) => {
   if (!to || !(Number(amount) > 0)) return out("pay-out", "Enter a username and an amount.", false);
   ev.target.disabled = true;
   try {
-    const { hash, link } = await sendPay(to, amount);
+    const { hash, link } = await sendPay(to, amount, Number($("pay-expiry")?.value || 0));
     out("pay-out",
       `Sent ${fmt(amount)} XLM to @${to}. <a href="${explorerTx(hash)}" target="_blank">View transaction</a>` +
       (link ? `<br>@${to} has no account yet — send them this claim link:` +
@@ -1698,6 +1754,7 @@ $("backup-file").addEventListener("change", async (ev) => {
 
 function renderAllLists() {
   renderContacts();
+  renderSentClaims();
   renderRecurring();
   renderPayrollExtras();
   renderMsList();
@@ -1785,6 +1842,50 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) schedulerTick("refocus");
 });
 window.addEventListener("online", () => schedulerTick("online"));
+// Passkey vault (WebAuthn PRF): secret stored only as ciphertext,
+// unlocked by the device authenticator. Honest fallback copy when
+// the browser/passkey lacks PRF.
+$("passkey-create")?.addEventListener("click", async () => {
+  if (!store.me) return;
+  try {
+    await createPasskeyVault(store.me);
+    toast("Passkey vault created — unlock with your device next time");
+    out("onboard-out", "Your key is now also stored as passkey-encrypted " +
+      "ciphertext on this device. Sign out and use “Unlock with passkey”.");
+    $("onboard").classList.remove("hidden");
+    refreshPasskeyButton();
+  } catch (e) { out("onboard-out", errText(e), false);
+    $("onboard").classList.remove("hidden"); }
+});
+function refreshPasskeyButton() {
+  const b = $("passkey-unlock");
+  if (b) b.style.display = hasPasskeyVault() ? "" : "none";
+}
+$("passkey-unlock")?.addEventListener("click", async () => {
+  try {
+    const me = await unlockPasskeyVault();
+    const kp = StellarSdk.Keypair.fromSecret(me.secret);
+    if (kp.publicKey() !== me.publicKey) throw new Error("Vault is damaged.");
+    adoptSignedIn(me, `Welcome back, @${me.username} — unlocked with passkey`);
+    out("onboard-out", `Welcome back, @${esc(me.username)}. ` +
+      "Unlocked with your passkey; settings reload from on-chain.");
+  } catch (e) { out("onboard-out", errText(e), false); }
+});
+refreshPasskeyButton();
+// Service worker: offline shell + periodic-sync scheduler wake-ups.
+// The worker cannot sign (keys stay in the page), so it nudges.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").then(async (reg) => {
+    try {
+      if (reg.periodicSync && Notification.permission === "granted")
+        await reg.periodicSync.register("starflow-scheduler",
+          { minInterval: 12 * 60 * 60 * 1000 });
+    } catch { /* periodic sync is Chromium/PWA-only */ }
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data?.type === "scheduler-wake") schedulerTick("service-worker");
+  });
+}
 window.addEventListener("focus", () => schedulerTick("focus"));
 
 (async () => {

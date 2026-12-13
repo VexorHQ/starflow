@@ -98,6 +98,26 @@ logged-out landing strip that says who each module is for and links the
 live contracts for verification. Architecture and security docs:
 [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md).
 
+## Round 8 notes
+
+Claim links can now **expire**: the claimable balance carries a
+before-relative-time predicate for the recipient and a NOT predicate
+for the sender, so unclaimed money is reclaimable by the sender after
+expiry — never stuck (proven on testnet by
+`scripts/test-expiry-claim.mjs`, and sent links are tracked in the Pay
+panel). A **passkey vault** (WebAuthn PRF extension) stores the key
+only as AES-GCM ciphertext unlocked by the device authenticator, with
+honest fallback copy where PRF is unsupported. The dashboard is an
+installable PWA: a service worker caches the shell and Periodic
+Background Sync wakes the scheduler (it cannot sign — keys stay in the
+page — so it nudges open tabs / notifies). GitHub Pages propagation of
+the round-7 alive layer verified live (200). The whole UI was then
+redesigned creamy-modern: warm ivory surfaces, soft glass, large
+smooth radii, diffuse shadows, amber star accent — every element
+(sidebar, balance card, buttons, inputs, cards, chart, toast,
+command palette, empty states, landing, mobile nav) rebuilt in one
+stylesheet, contrast-checked warm ink on cream.
+
 ## Honest status (testnet demo)
 
 - Everything runs on **Stellar testnet**. No real value anywhere. The sponsor, deployer,

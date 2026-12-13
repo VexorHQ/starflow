@@ -11,6 +11,8 @@
 <meta property="og:title" content="Starflow — money that moves to people, not addresses">
 <meta property="og:description" content="Payroll, escrow, creator tips and claim links in one username dashboard on Stellar. Testnet demo, real transactions.">
 <meta property="og:type" content="website">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a1120">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -49,6 +51,7 @@
         <div class="acct-actions" id="acct-actions" style="display:none">
           <button class="chip-btn" id="add-device" type="button">Add another device</button>
           <button class="chip-btn" id="backup-download" type="button">Download backup</button>
+          <button class="chip-btn" id="passkey-create" type="button">Protect with passkey</button>
           <button class="chip-btn" id="switch-account" type="button">Switch account</button>
           <button class="chip-btn" id="sign-out" type="button">Sign out</button>
         </div>
@@ -79,6 +82,7 @@
     <div style="flex-basis:100%">
       <label for="backup-file">Already have Starflow? Sign in with your backup file</label>
       <input id="backup-file" type="file" accept="application/json,.json">
+      <button class="btn secondary" id="passkey-unlock" type="button" style="display:none">Unlock with passkey</button>
       <p class="sub" style="margin-top:6px">Or open the “Add another device” link from your
         signed-in browser — no secret key to copy by hand either way.</p>
     </div>
@@ -133,10 +137,22 @@
       <div><label for="pay-to">Username</label><input id="pay-to" placeholder="maya"></div>
       <div><label for="pay-amount">Amount (XLM)</label><input id="pay-amount" type="number" min="0" step="0.1" value="10"></div>
     </div>
-    <button class="btn" id="pay-send">Send payment</button>
+    <label for="pay-expiry">If they have no account yet, claim link expires</label>
+    <select id="pay-expiry" style="max-width:280px">
+      <option value="0">Never (no expiry)</option>
+      <option value="60">In 1 minute (demo — then you can reclaim)</option>
+      <option value="86400">In 1 day</option>
+      <option value="604800" selected>In 7 days</option>
+      <option value="2592000">In 30 days</option>
+    </select>
+    <p class="sub">Expired, unclaimed money is not stuck: the claimable balance
+      carries a time predicate, so after expiry only you can reclaim it.</p>
+    <br><button class="btn" id="pay-send">Send payment</button>
     <button class="btn ghost" id="contact-save" type="button">Save as contact</button>
     <div class="out" id="pay-out"></div>
 
+    <h3>Claim links you sent</h3>
+    <div class="cards" id="sent-claims"></div>
     <h3>Contacts</h3>
     <p class="sub">People you pay often, saved on-chain in your Starflow profile. Tap a contact to fill the form.</p>
     <div class="contacts" id="contact-list"></div>

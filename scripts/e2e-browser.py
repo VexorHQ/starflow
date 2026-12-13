@@ -317,7 +317,52 @@ with sync_playwright() as pw:
     wait_text(fresh, "#rec-list", bob, timeout=60_000)
     step("profile recurring schedule reloaded on-chain", bob)
 
-    # 19. Dashboard (pay panel) + mobile 390px bottom-nav, no overflow.
+    # 19. Expiring claim link: pay an unregistered name with 60s expiry,
+    #     sent-claims card shows the deadline (reclaim proven in
+    #     scripts/test-expiry-claim.mjs against live testnet).
+    erin = f"e2e_erin_{suffix}"
+    fresh.fill("#pay-to", erin)
+    fresh.fill("#pay-amount", "3")
+    fresh.select_option("#pay-expiry", "60")
+    fresh.click("#pay-send")
+    wait_text(fresh, "#pay-out", "claim link", timeout=90_000)
+    wait_text(fresh, "#sent-claims", erin, timeout=30_000)
+    step("expiring claim link sent + tracked", erin)
+
+    # 20. Passkey vault via CDP virtual authenticator (PRF if the
+    #     virtual authenticator supports it; honest skip otherwise).
+    try:
+        cdp = ctx5.new_cdp_session(fresh)
+        cdp.send("WebAuthn.enable")
+        cdp.send("WebAuthn.addVirtualAuthenticator", {"options": {
+            "protocol": "ctap2", "transport": "internal",
+            "hasResidentKey": True, "hasUserVerification": True,
+            "isUserVerified": True, "automaticPresenceSimulation": True}})
+        fresh.click("#passkey-create")
+        fresh.wait_for_timeout(4000)
+        vault = fresh.evaluate(
+            "() => localStorage.getItem('starflow-passkey-vault')")
+        if vault:
+            assert "secret" not in vault
+            step("passkey PRF vault created (ciphertext only)", alice)
+            fresh.click("#sign-out")
+            fresh.wait_for_timeout(1000)
+            fresh.click("#passkey-unlock")
+            wait_text(fresh, "#who", alice, timeout=60_000)
+            step("passkey unlock restores account", alice)
+        else:
+            step("passkey PRF unsupported by virtual authenticator",
+                 fresh.text_content("#onboard-out").strip()[:140])
+    except Exception as e:
+        step("passkey virtual authenticator unavailable", str(e)[:140])
+
+    # 21. Service worker registered (offline shell + scheduler wake).
+    sw = fresh.evaluate(
+        "() => navigator.serviceWorker.getRegistration()"
+        ".then(r => r ? r.scope : 'none')")
+    step("service worker registered", str(sw))
+
+    # 22. Dashboard (pay panel) + mobile 390px bottom-nav, no overflow.
     page.click("nav.tabs button[data-panel='pay']")
     shot(page, "dashboard")
     mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})

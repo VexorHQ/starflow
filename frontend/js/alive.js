@@ -72,3 +72,48 @@ const hint = document.createElement("div");
 hint.innerHTML = `Jump anywhere <kbd>Ctrl</kbd>+<kbd>K</kbd>`;
 hint.style.cssText = "margin-top:10px;font-size:.8rem;color:#9db4d2";
 document.getElementById("scheduler-status")?.after(hint);
+
+// Round 8, same reference shelf: motion-primitives magnetic primary
+// buttons, reactbits starfield drift, animate-ui view transitions
+// between panels. Decorative only; reduced-motion turns it all off.
+if (!reduced) {
+  document.addEventListener("pointermove", (e) => {
+    const btn = e.target.closest?.(".btn:not(.ghost):not(.secondary)");
+    if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    btn.style.setProperty("--mag-x",
+      `${((e.clientX - r.left) / r.width - 0.5) * 4}px`);
+    btn.style.setProperty("--mag-y",
+      `${((e.clientY - r.top) / r.height - 0.5) * 3}px`);
+  }, { passive: true });
+  const stars = document.createElement("canvas");
+  stars.className = "starfield"; stars.setAttribute("aria-hidden", "true");
+  document.body.prepend(stars);
+  const ctx = stars.getContext("2d");
+  let pts = [];
+  const sizeStars = () => {
+    stars.width = innerWidth; stars.height = innerHeight;
+    pts = Array.from({ length: 70 }, () => ({
+      x: Math.random() * stars.width, y: Math.random() * stars.height,
+      r: Math.random() * 1.4 + 0.3, s: Math.random() * 0.08 + 0.02,
+      tw: Math.random() * Math.PI * 2 }));
+  };
+  sizeStars(); addEventListener("resize", sizeStars);
+  (function drift(t) {
+    ctx.clearRect(0, 0, stars.width, stars.height);
+    for (const p of pts) {
+      p.y -= p.s; if (p.y < -2) { p.y = stars.height + 2; p.x = Math.random() * stars.width; }
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t / 900 + p.tw));
+      ctx.fillStyle = "#f3c877";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+    }
+    requestAnimationFrame(drift);
+  })(0);
+}
+// View Transitions for panel switches where the browser supports it.
+document.querySelectorAll("nav.tabs button").forEach((b) => {
+  b.addEventListener("click", () => {
+    if (document.startViewTransition && !reduced)
+      document.startViewTransition(() => {});
+  });
+});
