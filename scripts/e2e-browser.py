@@ -373,6 +373,15 @@ with sync_playwright() as pw:
     overflow = mob.evaluate(
         "() => document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"mobile horizontal overflow: {overflow}px"
+    nav_btns = mob.evaluate(
+        "() => [...document.querySelectorAll('nav.tabs button')].map(b => {"
+        "const r = b.getBoundingClientRect();"
+        "return {p: b.dataset.panel, l: r.left, r: r.right, t: r.top, b: r.bottom}})") 
+    assert len(nav_btns) == 9, nav_btns
+    for btn in nav_btns:
+        assert 0 <= btn["l"] and btn["r"] <= 390, f"nav cut off: {btn}"
+        assert btn["t"] >= 600, f"nav not at bottom: {btn}"
+    step("mobile nav all 9 menus visible", str([b["p"] for b in nav_btns]))
     mob.click("nav.tabs button[data-panel='payroll']")
     assert mob.is_visible("#panel-payroll")
     step("mobile 390px bottom nav", f"overflow={overflow}px")
