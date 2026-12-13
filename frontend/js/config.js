@@ -23,7 +23,8 @@ export let CONFIG = {
 };
 try {
   const r = await fetch("/api/config");
-  if (r.ok) CONFIG = { ...CONFIG, ...(await r.json()) };
+  if (r.ok && String(r.headers.get("content-type") || "").includes("json"))
+      CONFIG = { ...CONFIG, ...(await r.json().catch(() => ({}))) };
 } catch { /* static hosting: fallbacks above, sponsor service unavailable */ }
 export const FLOW = new StellarSdk.Asset(CONFIG.flowAsset.code, CONFIG.flowAsset.issuer);
 export const USDC = new StellarSdk.Asset(CONFIG.usdcAsset.code, CONFIG.usdcAsset.issuer);

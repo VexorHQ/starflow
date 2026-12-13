@@ -20,7 +20,7 @@ async function prfKey(credId, salt) {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       allowCredentials: credId
         ? [{ type: "public-key", id: unb64(credId) }] : [],
-      userVerification: "preferred",
+      userVerification: "required",
       extensions: { prf: { eval: { first: salt } } },
     },
   });
@@ -44,7 +44,7 @@ export async function createPasskeyVault(me) {
       pubKeyCredParams: [{ type: "public-key", alg: -7 },
         { type: "public-key", alg: -257 }],
       authenticatorSelection: { residentKey: "preferred",
-        userVerification: "preferred" },
+        userVerification: "required" },
       extensions: { prf: {} },
     },
   });

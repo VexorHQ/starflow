@@ -1,7 +1,7 @@
 // Unit tests for frontend/js/util.js (pure helpers + backup crypto).
 globalThis.localStorage = { _:{}, getItem(k){return this._[k]??null}, setItem(k,v){this._[k]=v} };
 const { esc, fmt, b64, unb64, lsGet, parsePayrollCsv, payrollTotals,
-  filterHistory, historyCsv, classifyOps, reputationScore, splitBill, cashflowByDay, attentionItems } = await import("../frontend/js/util.js");
+  filterHistory, historyCsv, classifyOps, reputationScore, splitBill, cashflowByDay, attentionItems, memoText, toStroops } = await import("../frontend/js/util.js");
 const assert=(c,m)=>{ if(!c) throw new Error(m); };
 assert(esc('<a href="x">&\'')==="&lt;a href=&quot;x&quot;&gt;&amp;&#39;","esc");
 assert(fmt(1234.5)==="1,234.50","fmt");
@@ -38,7 +38,8 @@ const recs=[
  {transaction_hash:"b",type:"payment",from:ME,to:"G3",amount:"5"},
  {transaction_hash:"c",type:"payment",from:SP,to:ME,amount:"100"},
  {transaction_hash:"d",type:"path_payment_strict_send",from:"G4",to:ME,amount:"10"},
- {transaction_hash:"e",type:"create_claimable_balance",amount:"7"},
+ {transaction_hash:"e",type:"create_claimable_balance",sponsor:ME,amount:"7"},
+ {transaction_hash:"f",type:"create_claimable_balance",sponsor:"GOTHER",amount:"9"},
 ];
 const cl=classifyOps(recs,ME,SP);
 assert(cl.counts.pay===2,"classify pay "+JSON.stringify(cl.counts));
@@ -61,4 +62,10 @@ assert(att.length===4,"attention count "+JSON.stringify(att));
 assert(att[0].tone==="bad" && att[0].panel==="pay","attention expired first");
 assert(att.some(i=>i.panel==="creator"),"attention subscription");
 assert(attentionItems({},now).length===0,"attention empty");
-console.log("util unit tests OK (31)");
+assert(splitBill("0.0000002",["maya","kenji","lucia"]).length===0,"split zero share rejected");
+assert(historyCsv([{date:"d",label:"=2+2",amount:1,asset:"XLM",hash:"h"}]).includes("\"'=2+2\""),"csv formula guard");
+assert(parsePayrollCsv('"maya, jr",25\nkenji,10').entries.length===2,"csv quoted separator");
+assert(new TextEncoder().encode(memoText("🔥".repeat(20))).length<=28,"memo bytes");
+assert(toStroops("123456789.1234567")===1234567891234567n,"stroops exact");
+assert(toStroops("1.12345678")===null,"stroops decimals");
+console.log("util unit tests OK (37)");

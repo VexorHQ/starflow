@@ -438,3 +438,27 @@ Skill → Perubahan: frontend-design/ui-ux-pro-max → grouped list
 hierarchy like a native app; a11y → 62px+ rows, aria-pressed theme
 cards; systematic-debugging → stale scheduler text in alive.js
 removed so live status has one owner.
+
+## Round 16 — bug, security and edge-case sweep
+
+Full audit (functional, visual desktop/mobile light/dark, security,
+console errors) with JarvisAI advice. Fixed: XSS via payroll CSV names
+and unescaped error text; per-account settings isolation on every
+entry path (create, claim, backup, sign-in link, passkey) with
+serialized account switching; claim secret wiped from the address bar
+on arrival and claimable pre-checked before onboarding; every claim
+link (recurring + payroll included) now expires in 7 days with a
+sender reclaim predicate and the secret link kept locally for resend;
+manual split shares the auto-split guard; same-ticker fake assets no
+longer count or pay out; escrow IDs read from the landed transaction,
+not the simulation; fee-bump fallback polls the inner hash first;
+memo truncation is byte-accurate; exact stroop conversion; local
+sponsor server binds localhost with origin/rate-limit guards and a
+fee-bump bid that covers Soroban resource fees; theme paints before
+first frame (no dark-mode flash). E2E now fails on console errors
+and asserts the claim-secret wipe and hide-balance covering Settings.
+
+Skill → Perubahan: systematic-debugging → root-caused the E2E
+fee-bump timeout to an undersized sponsor bid on large profile-sync
+payloads; a11y → command-palette focus return; humanizer → honest
+passkey copy.

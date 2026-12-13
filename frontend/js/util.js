@@ -1,6 +1,24 @@
 // Small shared helpers, no app state.
 export const $ = (id) => document.getElementById(id);
 export const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) ?? "null") ?? d; } catch { return d; } };
+export const lsArray = (k) => { const v = lsGet(k, []); return Array.isArray(v) ? v : []; };
+// Stellar memo text is capped at 28 BYTES, not characters — an emoji
+// note sliced by chars can still overflow and fail the whole tx.
+export function memoText(s) {
+  const enc = new TextEncoder(); let out = "";
+  for (const ch of String(s ?? "")) {
+    if (enc.encode(out + ch).length > 28) break;
+    out += ch;
+  }
+  return out;
+}
+// Exact decimal -> stroops (float Math.round loses the 7th decimal on
+// large amounts).
+export function toStroops(v) {
+  const m = String(v ?? "").trim().match(/^(\d+)(?:\.(\d{1,7}))?$/);
+  if (!m) return null;
+  return BigInt(m[1]) * 10000000n + BigInt((m[2] || "").padEnd(7, "0"));
+}
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const fmt = (n) => Number.isFinite(Number(n))
@@ -20,8 +38,22 @@ export function parsePayrollCsv(text) {
   lines.forEach((raw, i) => {
     const line = raw.trim();
     if (!line || line.startsWith("#")) return;
-    const cells = line.split(/[,;\t]/).map((s) =>
-      s.trim().replace(/^"|"$/g, "").trim());
+    const cells = [];
+    { // quoted cells may contain the separator ("maya, jr",25)
+      let cur = "", q = false;
+      for (let j = 0; j < line.length; j++) {
+        const ch = line[j];
+        if (q) {
+          if (ch === '"' && line[j + 1] === '"') { cur += '"'; j++; }
+          else if (ch === '"') q = false;
+          else cur += ch;
+        } else if (ch === '"') q = true;
+        else if (ch === "," || ch === ";" || ch === "\t") { cells.push(cur); cur = ""; }
+        else cur += ch;
+      }
+      cells.push(cur);
+    }
+    for (let j = 0; j < cells.length; j++) cells[j] = cells[j].trim();
     const head = cells.map((c) => c.toLowerCase());
     if (head.some((c) => ["username", "name", "employee", "amount",
       "asset", "currency"].includes(c)) &&
@@ -58,7 +90,11 @@ export function filterHistory(rows, query = "", direction = "all") {
   });
 }
 export function historyCsv(rows) {
-  const cell = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const cell = (v) => {
+    let t = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; // spreadsheet formula guard
+    return `"${t.replaceAll('"', '""')}"`;
+  };
   return ["date,label,amount,asset,tx_hash",
     ...rows.map((r) => [r.date || "", r.label,
       r.amount == null ? "" : r.amount, r.asset || "", r.hash || ""]
@@ -70,23 +106,28 @@ export function historyCsv(rows) {
 export function splitBill(total, names) {
   const clean = [...new Set((names || []).map((n) =>
     String(n).trim().replace(/^@/, "").toLowerCase()).filter(Boolean))];
-  const stroops = Math.round(Number(total) * 1e7);
-  if (!clean.length || !Number.isFinite(stroops) || stroops <= 0) return [];
-  const base = Math.floor(stroops / clean.length);
-  let rest = stroops - base * clean.length;
+  const stroops = toStroops(total);
+  if (!clean.length || stroops === null || stroops < BigInt(clean.length)) return [];
+  const base = stroops / BigInt(clean.length);
+  let rest = stroops - base * BigInt(clean.length);
   return clean.map((name) => {
-    const s = base + (rest-- > 0 ? 1 : 0);
-    return { name, amount: (s / 1e7).toFixed(7).replace(/\.?0+$/, "") };
+    const v = base + (rest-- > 0n ? 1n : 0n);
+    const whole = v / 10000000n, frac = String(v % 10000000n).padStart(7, "0").replace(/0+$/, "");
+    return { name, amount: frac ? `${whole}.${frac}` : String(whole) };
   });
 }
 // 14-day XLM cashflow buckets from Horizon ops (created_at + direction
 // already resolved by caller into {at, amount} signed rows).
 export function cashflowByDay(rows, days = 14, now = Date.now()) {
-  const dayMs = 86400000, start = Math.floor(now / dayMs) * dayMs - (days - 1) * dayMs;
+  const dayMs = 86400000;
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const start = today.getTime() - (days - 1) * dayMs;
   const buckets = Array.from({ length: days }, (_, i) => ({
     at: start + i * dayMs, in: 0, out: 0 }));
   for (const r of rows || []) {
-    const i = Math.floor((new Date(r.at).getTime() - start) / dayMs);
+    const d = new Date(r.at); if (Number.isNaN(d.getTime())) continue;
+    d.setHours(0, 0, 0, 0);
+    const i = Math.round((d.getTime() - start) / dayMs);
     if (i < 0 || i >= days || !Number.isFinite(r.amount)) continue;
     if (r.amount > 0) buckets[i].in += r.amount;
     else buckets[i].out += -r.amount;
@@ -147,7 +188,7 @@ export function classifyOps(records, me, sponsor = "") {
   for (const ops of Object.values(byTx)) {
     const paysOut = ops.filter((r) =>
       (r.type === "payment" && r.from === me) ||
-      r.type === "create_claimable_balance");
+      (r.type === "create_claimable_balance" && r.sponsor === me));
     const isPayroll = paysOut.length >= 2;
     for (const r of ops) {
       if (r.type === "payment") {
@@ -160,10 +201,10 @@ export function classifyOps(records, me, sponsor = "") {
           counterparties.add(r.from);
           counts.creator++; volume.creator += amt;
         }
-      } else if (r.type === "create_claimable_balance") {
+      } else if (r.type === "create_claimable_balance" && r.sponsor === me) {
         const mod = isPayroll ? "payroll" : "pay";
         counts[mod]++; volume[mod] += Number(r.amount);
-      } else if (r.type === "claim_claimable_balance") {
+      } else if (r.type === "claim_claimable_balance" && r.claimant === me) {
         counts.pay++; volume.pay += Number(r.amount || 0);
       } else if (r.type.startsWith("path_payment")) {
         if (r.from === me && r.to !== me) {

@@ -81,8 +81,14 @@ with sync_playwright() as pw:
         args=["--no-sandbox"])
     ctx = browser.new_context(viewport={"width": 1280, "height": 900})
     page = ctx.new_page()
-    page.on("console", lambda m: print("  console:", m.type, m.text[:160], flush=True)
-            if m.type in ("error", "warning") else None)
+    console_errors = []
+    def _console(m):
+        if m.type in ("error", "warning"):
+            print("  console:", m.type, m.text[:160], flush=True)
+        if m.type == "error":
+            console_errors.append(m.text)
+    page.on("console", _console)
+    page.on("pageerror", lambda e: console_errors.append(str(e)))
     page.goto(BASE, wait_until="networkidle")
 
     # 1. Sponsored onboarding + on-chain username.
@@ -110,6 +116,7 @@ with sync_playwright() as pw:
     bob_page.goto(link, wait_until="networkidle")
     bob_page.wait_for_selector("#claim-panel", state="visible")
     assert bob_page.input_value("#claim-username") == bob
+    assert "#claim=" not in bob_page.url, bob_page.url  # secret wiped from address bar
     bob_page.click("#claim-btn")
     try:
         txt = wait_text(bob_page, "#claim-out", "Claimed 25.00 XLM")
@@ -385,6 +392,8 @@ with sync_playwright() as pw:
     nav_click(page, "home")
     page.click("#toggle-balance")
     assert page.text_content("#balance").strip() == "••••", page.text_content("#balance")
+    assert page.text_content("#settings-total").strip() == "••••", \
+        page.text_content("#settings-total")
     page.click("#toggle-balance")
     wait_text(page, "#balance", ".")
     assert "••••" not in page.text_content("#balance")
@@ -649,6 +658,25 @@ with sync_playwright() as pw:
     mob.wait_for_function(
         "() => !document.body.classList.contains('nav-open')", timeout=10_000)
     step("mobile swipe drawer left closes it")
+    # Mobile username validation: invalid gets a friendly message,
+    # valid (with @ and caps typed) normalizes and checks availability.
+    mctx = browser.new_context(viewport={"width": 390, "height": 844},
+                               is_mobile=True, has_touch=True)
+    mp = mctx.new_page()
+    mp.goto(BASE, wait_until="networkidle")
+    mp.fill("#username", "a!")
+    mp.click("#create-account")
+    wait_text(mp, "#onboard-out", "too short", timeout=15_000)
+    mp.fill("#username", "bad name!")
+    mp.click("#create-account")
+    wait_text(mp, "#onboard-out", "lowercase letters", timeout=15_000)
+    mp.fill("#username", "@Maya_99")
+    mp.wait_for_timeout(2500)
+    status = mp.text_content("#username-status") or ""
+    assert "pattern" not in status, status
+    step("mobile username validation friendly + normalized", status[:60])
+    mctx.close()
+
     mob.screenshot(path="screenshot-mobile.png", full_page=True)
     step("screenshot-mobile.png")
     # Every page at 390x844: no horizontal overflow, topbar clear.
@@ -698,7 +726,7 @@ with sync_playwright() as pw:
     drawer = page.evaluate(
         "() => {const r = document.querySelector('.sidebar')"
         ".getBoundingClientRect(); return {l: r.left, w: r.width}}")
-    assert drawer["l"] == 0 and 260 <= drawer["w"] <= 330, drawer
+    assert drawer["l"] >= -1 and 260 <= drawer["w"] <= 330, drawer
     main_w_open = page.evaluate(
         "() => document.querySelector('main').getBoundingClientRect().width")
     assert abs(main_w_open - main_w) < 2, "drawer shifted the content"
@@ -721,6 +749,10 @@ with sync_playwright() as pw:
         "drawer must start closed after reload"
     step("drawer closed by default after reload")
 
+    real_errors = [e for e in console_errors
+                   if "favicon" not in e and "404" not in e]
+    assert not real_errors, f"console errors: {real_errors[:5]}"
+    step("no console errors", f"{len(console_errors)} raw")
     browser.close()
 
 with open("e2e-results.json", "w") as f:

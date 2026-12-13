@@ -39,7 +39,7 @@ const panels = [...document.querySelectorAll("nav.tabs button")].map((b) => ({
 }));
 const backdrop = document.createElement("div");
 backdrop.className = "cmdk-backdrop";
-backdrop.innerHTML = `<div class="cmdk" role="dialog" aria-label="Jump to a module">
+backdrop.innerHTML = `<div class="cmdk" role="dialog" aria-modal="true" aria-label="Jump to a module">
   <input type="text" placeholder="Jump to a module…" aria-label="Search modules">
   <div class="cmdk-list"></div></div>`;
 document.body.appendChild(backdrop);
@@ -54,17 +54,19 @@ function renderCmdk(q = "") {
     b.addEventListener("click", () => jump(b.dataset.panel)));
 }
 function jump(name) {
-  backdrop.classList.remove("open");
+  closeCmdk();
   document.querySelector(`nav.tabs button[data-panel="${name}"]`)?.click();
   document.getElementById("panel-" + name)?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
 }
-function openCmdk() { backdrop.classList.add("open"); input.value = ""; renderCmdk(); input.focus(); }
+let cmdkReturn = null;
+function closeCmdk() { backdrop.classList.remove("open"); cmdkReturn?.focus?.(); }
+function openCmdk() { cmdkReturn = document.activeElement; backdrop.classList.add("open"); input.value = ""; renderCmdk(); input.focus(); }
 input.addEventListener("input", () => renderCmdk(input.value));
 input.addEventListener("keydown", (e) => {
   const items = [...list.querySelectorAll("button[data-panel]")];
   const cur = items.findIndex((b) => b.classList.contains("sel"));
   if (e.key === "Enter") items[Math.max(0, cur)]?.click();
-  if (e.key === "Escape") backdrop.classList.remove("open");
+  if (e.key === "Escape") closeCmdk();
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     const next = Math.min(items.length - 1, Math.max(0,
@@ -72,7 +74,7 @@ input.addEventListener("keydown", (e) => {
     items.forEach((b, i) => b.classList.toggle("sel", i === next));
   }
 });
-backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.classList.remove("open"); });
+backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeCmdk(); });
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdk(); }
 });
@@ -108,6 +110,7 @@ if (!reduced) {
   };
   sizeStars(); addEventListener("resize", sizeStars);
   (function drift(t) {
+    if (document.hidden) { requestAnimationFrame(drift); return; }
     ctx.clearRect(0, 0, stars.width, stars.height);
     for (const p of pts) {
       p.y -= p.s; if (p.y < -2) { p.y = stars.height + 2; p.x = Math.random() * stars.width; }
@@ -163,7 +166,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applyThem
 applyTheme();
 document.querySelectorAll("[data-mirror]").forEach(b=>b.addEventListener("click",()=>{
  const t=document.getElementById(b.dataset.mirror);
- if(t&&t.offsetParent!==null||t) t?.click();}));
+ t?.click();}));
 const syncSettings=()=>{const w=document.getElementById("who")?.textContent;
  const sw=document.getElementById("settings-who"); if(sw&&w) sw.textContent=w.startsWith("No account")?"No account yet.":w;};
 document.querySelector('nav.tabs button[data-panel="settings"]')

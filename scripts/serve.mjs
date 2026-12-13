@@ -49,10 +49,22 @@ async function onboard({ publicKey, seedXlm = 0 }) {
   if (!sponsor) throw new Error("Sponsor not configured; run scripts/setup-asset.mjs");
   if (!S.StrKey.isValidEd25519PublicKey(publicKey)) throw new Error("Invalid public key");
   const seed = Number(seedXlm) === 100 ? 100 : 0;
-  try {
-    await horizon.loadAccount(publicKey);
-    return { exists: true };
-  } catch { /* not created yet: proceed */ }
+  let existing = null;
+  try { existing = await horizon.loadAccount(publicKey); } catch { /* new */ }
+  if (existing) {
+    const have = new Set(existing.balances.map((b) => b.asset_code + ":" + b.asset_issuer));
+    const missing = [asset?.flowAsset, asset?.usdcAsset].filter(Boolean)
+      .filter((a) => !have.has(a.code + ":" + a.issuer));
+    if (!missing.length) return { exists: true };
+    const acct = await horizon.loadAccount(sponsor.publicKey());
+    const b = new S.TransactionBuilder(acct, { fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET })
+      .addOperation(S.Operation.beginSponsoringFutureReserves({ sponsoredId: publicKey }));
+    for (const a of missing) b.addOperation(S.Operation.changeTrust({
+      asset: new S.Asset(a.code, a.issuer), source: publicKey }));
+    b.addOperation(S.Operation.endSponsoringFutureReserves({ source: publicKey }));
+    const tx = b.setTimeout(180).build(); tx.sign(sponsor);
+    return { xdr: tx.toXDR(), sponsor: sponsor.publicKey(), seedXlm: 0, trustlinesOnly: true };
+  }
   const account = await horizon.loadAccount(sponsor.publicKey());
   const builder = new S.TransactionBuilder(account, {
     fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET,
@@ -101,17 +113,40 @@ async function submitWithPoll(tx) {
 // The inner transaction may come from an account holding 0 XLM.
 async function feebump({ xdr }) {
   if (!sponsor) throw new Error("Sponsor not configured; run scripts/setup-asset.mjs");
+  if (typeof xdr !== "string" || xdr.length > 100000) throw new Error("Invalid transaction");
   const inner = S.TransactionBuilder.fromXDR(xdr, S.Networks.TESTNET);
+  if (inner instanceof S.FeeBumpTransaction) throw new Error("Already fee-bumped");
+  if (!inner.operations?.length || inner.operations.length > 100)
+    throw new Error("Invalid operation count");
   if (inner.source === sponsor.publicKey()) throw new Error("Sponsor cannot fee-bump itself");
-  if (Number(inner.fee) > 2000000) throw new Error("Inner fee too high to sponsor");
+  if (inner.operations.some((op) => op.source === sponsor.publicKey()))
+    throw new Error("Sponsor cannot be an operation source");
+  if (Number(inner.fee) > 5000000) throw new Error("Inner fee too high to sponsor");
   const bump = S.TransactionBuilder.buildFeeBumpTransaction(
-    sponsor, String(Number(inner.fee) + 1000000), inner, S.Networks.TESTNET);
+    sponsor, String(Number(inner.fee) + 2000000), inner, S.Networks.TESTNET);
   bump.sign(sponsor);
   return { hash: await submitWithPoll(bump), feePayer: sponsor.publicKey() };
 }
 
+const hits = new Map();
+function rateLimit(bucket, max) {
+  const now = Date.now();
+  const arr = (hits.get(bucket) || []).filter((t) => now - t < 3600_000);
+  if (arr.length >= max) return false;
+  arr.push(now); hits.set(bucket, arr); return true;
+}
 createServer(async (req, res) => {
   const path = req.url.split("?")[0];
+  if (req.method === "POST" && path.startsWith("/api/")) {
+    const origin = req.headers.origin || "";
+    if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
+      return json(res, 403, { error: "Forbidden origin" });
+    if (!String(req.headers["content-type"] || "").includes("application/json"))
+      return json(res, 415, { error: "JSON only" });
+    const bucket = path === "/api/onboard" ? ["onboard", 20] : ["feebump", 300];
+    if (!rateLimit(bucket[0], bucket[1]))
+      return json(res, 429, { error: "Rate limit: try again later" });
+  }
   try {
     if (path === "/api/config") {
       return json(res, 200, {
@@ -129,7 +164,11 @@ createServer(async (req, res) => {
       return json(res, 200, await onboard(await body(req)));
     }
     if (path === "/api/feebump" && req.method === "POST") {
-      return json(res, 200, await feebump(await body(req)));
+      try { return json(res, 200, await feebump(await body(req))); }
+      catch (e) {
+        const codes = e.response?.data?.extras?.result_codes;
+        return json(res, 200, { error: codes ? JSON.stringify(codes) : e.message });
+      }
     }
     // Same-origin proxy to Stellar testnet endpoints, so the dashboard
     // needs no CDN and no direct cross-origin calls. Production can point
@@ -147,8 +186,10 @@ createServer(async (req, res) => {
         req.url.slice("/horizon".length);
       const init = { method: req.method, headers: {}, signal: AbortSignal.timeout(60000) };
       if (req.method === "POST") {
-        const chunks = [];
-        for await (const c of req) chunks.push(c);
+        const chunks = []; let size = 0;
+        for await (const c of req) { size += c.length;
+          if (size > 1_000_000) return json(res, 413, { error: "Body too large" });
+          chunks.push(c); }
         init.body = Buffer.concat(chunks);
         init.headers["content-type"] =
           req.headers["content-type"] || "application/x-www-form-urlencoded";
@@ -172,5 +213,5 @@ createServer(async (req, res) => {
     json(res, e.code === "ENOENT" ? 404 : 400,
       { error: codes ? JSON.stringify(codes) : e.message });
   }
-}).listen(4173, () => console.log(
+}).listen(4173, "127.0.0.1", () => console.log(
   `Starflow at http://localhost:4173 (sponsor ${sponsor?.publicKey() || "NOT CONFIGURED"})`));

@@ -2,7 +2,7 @@ import { CONFIG, FLOW, USDC, ASSETS, HORIZON, RPC_URL, PASSPHRASE, NATIVE_SAC } 
 import "./alive.js";
 import { $, lsGet, esc, fmt, fmtDate, b64, unb64, backupKey,
   parsePayrollCsv, payrollTotals, filterHistory, historyCsv,
-  classifyOps, reputationScore, MODULE_POINTS, splitBill, cashflowByDay, attentionItems } from "./util.js";
+  classifyOps, reputationScore, MODULE_POINTS, splitBill, cashflowByDay, attentionItems, lsArray, memoText, toStroops } from "./util.js";
 import { createPasskeyVault, unlockPasskeyVault, hasPasskeyVault, passkeySupported } from "./passkey.js";
 const StellarSdk = window.StellarSdk;
 
@@ -53,6 +53,7 @@ function queueProfileSync(localKey) {
       const payload = JSON.stringify({ t: queuedT, v: value });
       if (payload.length > 8000) {
         console.warn("profile sync skipped, value too large", chainKey, payload.length);
+        toast("Some settings are too large to sync on-chain — they stay in this browser only.");
         return;
       }
       const args = () => [
@@ -113,18 +114,20 @@ function mergeSetting(localKey, localRaw, chainRaw) {
 }
 async function loadProfile() {
   if (!CONFIG.profileContract || !store.me) return 0;
+  const ownerPub = store.me.publicKey;
   // All nine keys in parallel: nine sequential RPC round-trips through
   // the proxy was the slowest part of sign-in.
   const entries = await Promise.all(Object.entries(SYNC_KEYS).map(
     async ([localKey, chainKey]) => {
       try {
         const sim = await simulateCall(CONFIG.profileContract, "get", [
-          StellarSdk.nativeToScVal(store.me.publicKey, { type: "address" }),
+          StellarSdk.nativeToScVal(ownerPub, { type: "address" }),
           StellarSdk.nativeToScVal(chainKey, { type: "symbol" }),
         ]);
         return [localKey, StellarSdk.scValToNative(sim.result.retval)];
       } catch { return [localKey, null]; }
     }));
+  if (store.me?.publicKey !== ownerPub) return 0; // switched mid-load
   let loaded = 0;
   for (const [localKey, chainValue] of entries) {
     if (chainValue == null) continue;
@@ -136,10 +139,10 @@ async function loadProfile() {
     try { const c = JSON.parse(chainValue); if (c && "v" in c) chainV = JSON.stringify(c.v); } catch {}
     if (merged !== chainV) queueProfileSync(localKey);
   }
-  const legacy = lsGet("starflow-payroll-batches", []);
+  const legacy = lsArray("starflow-payroll-batches");
   if (legacy.some((b) => (b.entries || []).some((e) => e.link))) {
     lsSet("starflow-payroll-batches", legacy.map((b) => ({ ...b,
-      entries: b.entries.map((e) => ({ ...e, link: null })) })));
+      entries: (b.entries || []).map((e) => ({ ...e, link: null })) })));
   }
   if (loaded) renderAllLists();
   return loaded;
@@ -154,16 +157,32 @@ const store = {
 };
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const validUsername = (u) => USERNAME_RE.test(u || "");
+function usernameError(u) {
+  if (!u) return "Pick a username first — 3 to 20 characters.";
+  if (u.length < 3) return "That username is too short — use at least 3 characters.";
+  if (u.length > 20) return "That username is too long — 20 characters max.";
+  if (!validUsername(u))
+    return "Usernames use lowercase letters, numbers and _ only — no spaces or symbols.";
+  return "";
+}
 // Stellar amounts: positive, at most 7 decimal places, sane ceiling.
 function validAmount(v) {
   const s = String(v ?? "").trim();
   return /^\d+(\.\d{1,7})?$/.test(s) && Number(s) > 0 && Number(s) <= 1e9;
 }
 const isSelf = (u) => store.me && u === store.me.username;
+const normUser = (v) => String(v ?? "").trim().replace(/^@/, "").toLowerCase();
 const explorerTx = (h) => `https://stellar.expert/explorer/testnet/tx/${h}`;
+// A same-ticker asset from another issuer is NOT our FLOW/USDC — never
+// count it, and never pay out real FLOW/USDC against a fake deposit.
+const knownAssetCode = (code, issuer) => !code ? "XLM"
+  : (ASSETS[code] && ASSETS[code].getIssuer?.() === issuer) ? code : null;
 const errText = (e) =>
-  e.response?.data?.extras?.result_codes?.operations?.join(", ") ||
-  e.response?.data?.extras?.result_codes?.transaction || e.message;
+  /did not match the expected pattern/i.test(e?.message || "")
+    ? "The sponsor service did not answer — please try again in a moment."
+    : e?.response?.data?.extras?.result_codes?.operations?.join(", ") ||
+  e?.response?.data?.extras?.result_codes?.transaction ||
+  e?.message || String(e || "Something went wrong");
 
 const el2text = (html) => { const d = document.createElement("div");
   d.innerHTML = html; return d.textContent.replace(/\s+/g, " ").trim().slice(0, 110); };
@@ -172,10 +191,11 @@ function out(id, html, ok = true) {
     const t = el2text(html);
     toast(t.length > 64 ? t.slice(0, 61).trimEnd() + "…" : t);
   }
-  const el = $(id);
+  const el = $(id); if (!el) return;
   el.className = "out " + (ok ? "ok" : "err");
   el.innerHTML = html;
 }
+function outErr(id, e) { out(id, esc(errText(e)), false); }
 function myKeypair() {
   if (!store.me) throw new Error("Create your account first.");
   return StellarSdk.Keypair.fromSecret(store.me.secret);
@@ -306,6 +326,7 @@ function renderAccount() {
     $("onboard-form").classList.remove("hidden");
     $("create-account").classList.remove("hidden");
     $("backup-signin").classList.remove("hidden");
+    $("proof-strip").style.display = "";
   }
   const sw = $("settings-who"), se = $("settings-explorer");
   if (sw) sw.textContent = me ? `Signed in as @${me.username}` : "No account yet.";
@@ -332,7 +353,9 @@ function renderAccount() {
 // otherwise a switch could run (and re-sync) the previous account's
 // schedules from the new account's balance. Scheduler stays frozen
 // until the incoming profile has loaded.
-let settingsReady = true;
+let settingsReady = false;
+let switchChain = Promise.resolve();
+let switchGen = 0;
 function snapshotSettings(username) {
   if (!username) return;
   const all = lsGet("starflow-settings-by-user", {});
@@ -349,14 +372,20 @@ function restoreSettings(username) {
   localStorage.setItem("starflow-sync-meta",
     JSON.stringify(snap?.meta || {}));
 }
-async function switchToAccount(account) {
-  settingsReady = false;
-  snapshotSettings(store.me?.username);
-  store.me = account;
-  restoreSettings(account?.username);
-  renderAccount(); renderAllLists(); refreshBalance();
-  try { if (account) await loadProfile(); } finally { settingsReady = true; }
-  renderAllLists();
+function switchToAccount(account) {
+  const gen = ++switchGen;
+  switchChain = switchChain.then(async () => {
+    settingsReady = false;
+    if (store.me?.username !== account?.username)
+      snapshotSettings(store.me?.username);
+    store.me = account;
+    restoreSettings(account?.username);
+    renderAccount(); renderAllLists(); refreshBalance();
+    try { if (account) await loadProfile(); }
+    finally { if (gen === switchGen) settingsReady = true; }
+    if (gen === switchGen) renderAllLists();
+  });
+  return switchChain;
 }
 function renderSavedAccounts() {
   const names = Object.keys(store.accounts).filter((n) => n !== store.me?.username);
@@ -373,8 +402,10 @@ function renderSavedAccounts() {
 async function refreshBalance() {
   renderAccount();
   if (!store.me) return;
+  const pub = store.me.publicKey;
   try {
-    const acct = await horizon.loadAccount(store.me.publicKey);
+    const acct = await horizon.loadAccount(pub);
+    if (store.me?.publicKey !== pub) return; // switched mid-flight
     const native = acct.balances.find((b) => b.asset_type === "native");
     countUpBalance(native ? Number(native.balance) : 0);
     const others = acct.balances.filter((b) => b.asset_type !== "native");
@@ -383,7 +414,10 @@ async function refreshBalance() {
       : "";
     const hide = lsGet("starflow-hide-balance", false);
     const byCode = { XLM: native ? Number(native.balance) : 0 };
-    for (const b of others) byCode[b.asset_code] = Number(b.balance);
+    for (const b of others) {
+      const code = knownAssetCode(b.asset_code, b.asset_issuer);
+      if (code) byCode[code] = Number(b.balance);
+    }
     document.querySelectorAll("[data-asset-bal]").forEach((el) => {
       const v = byCode[el.dataset.assetBal];
       el.textContent = hide ? "••••" : v == null ? "No trustline" : fmt(v);
@@ -391,7 +425,7 @@ async function refreshBalance() {
     const tot = $("settings-total");
     if (tot) tot.textContent = hide ? "••••"
       : Object.entries(byCode).map(([c, v]) => `${fmt(v)} ${c}`).join(" · ");
-  } catch { $("balance").textContent = "—"; }
+  } catch { if (store.me?.publicKey === pub) $("balance").textContent = "—"; }
 }
 $("copy-address").addEventListener("click", async (ev) => {
   if (!store.me) return;
@@ -405,7 +439,9 @@ $("toggle-balance").addEventListener("click", (ev) => {
   lsSet("starflow-hide-balance", hide);
   ev.target.textContent = hide ? "Show balance" : "Hide balance";
   ev.target.setAttribute("aria-pressed", String(hide));
-  if (hide) { $("balance").textContent = "••••"; $("other-balances").textContent = ""; }
+  if (hide) { $("balance").textContent = "••••"; $("other-balances").textContent = "";
+    document.querySelectorAll("[data-asset-bal]").forEach((el) => el.textContent = "••••");
+    if ($("settings-total")) $("settings-total").textContent = "••••"; }
   else refreshBalance();
 });
 if (lsGet("starflow-hide-balance", false)) {
@@ -421,7 +457,7 @@ $("payroll-template").addEventListener("click", () => {
   toast("Template downloaded");
 });
 $("escrow-check-rep").addEventListener("click", () => {
-  const name = $("escrow-to").value.trim().replace(/^@/, "").toLowerCase();
+  const name = normUser($("escrow-to").value);
   showPanel("reputation");
   if (name) { $("reputation-who").value = name; $("reputation-lookup").click(); }
   else $("reputation-who").focus();
@@ -488,7 +524,7 @@ async function simulateCall(contractId, fn, args) {
     (simAccountCache[source] = await rpcServer.getAccount(source));
   const contract = new StellarSdk.Contract(contractId);
   const tx = new StellarSdk.TransactionBuilder(account, {
-    fee: "1000000", networkPassphrase: PASSPHRASE,
+    fee: "100000", networkPassphrase: PASSPHRASE,
   }).addOperation(contract.call(fn, ...args)).setTimeout(120).build();
   const sim = await rpcServer.simulateTransaction(tx);
   if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
@@ -539,14 +575,23 @@ async function invokeContractInner(contractId, fn, args, kp) {
   const account = await rpcServer.getAccount(kp.publicKey());
   const contract = new StellarSdk.Contract(contractId);
   const tx = new StellarSdk.TransactionBuilder(account, {
-    fee: "1000000", networkPassphrase: PASSPHRASE,
+    fee: "100000", networkPassphrase: PASSPHRASE,
   }).addOperation(contract.call(fn, ...args)).setTimeout(180).build();
   const sim = await rpcServer.simulateTransaction(tx);
   if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
   const prepared = StellarSdk.rpc.assembleTransaction(tx, sim).build();
   prepared.sign(kp);
   const hash = await submitFeeBumped(prepared);
-  return { hash, value: sim.result?.retval };
+  let value = sim.result?.retval;
+  try {
+    for (let i = 0; i < 6; i++) {
+      const got = await rpcServer.getTransaction(hash);
+      if (got.status === "SUCCESS") { value = got.returnValue || value; break; }
+      if (got.status === "FAILED") break;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  } catch { /* simulation value as fallback */ }
+  return { hash, value };
 }
 
 // Horizon submission through a flaky proxy can 504 even when the
@@ -581,13 +626,21 @@ async function submitFeeBumped(tx) {
   try {
     const r = await fetch("/api/feebump", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ xdr: tx.toXDR() }), signal: AbortSignal.timeout(45000),
+      body: JSON.stringify({ xdr: tx.toXDR() }), signal: AbortSignal.timeout(90000),
     });
-    const data = await r.json();
-    if (!r.ok) { if (r.status === 404) throw new Error("network: no sponsor service"); throw new Error(data.error || "fee-bump failed"); }
+    if (!String(r.headers.get("content-type") || "").includes("json"))
+      throw new Error("network: no sponsor service");
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || data.error) throw new Error(data.error || "fee-bump failed");
+    if (!data.hash) throw new Error("network: sponsor gave no hash");
     return data.hash;
   } catch (e) {
-    if (e.message && !/fetch|network/i.test(e.message)) throw e;
+    if (!/fetch|network|abort|timeout|json|pattern/i.test(e.message || "")) throw e;
+    const hash = tx.hash().toString("hex");
+    for (let i = 0; i < 4; i++) {
+      try { await horizon.transactions().transaction(hash).call(); return hash; }
+      catch { await new Promise((r) => setTimeout(r, 3000)); }
+    }
     return await submitHorizon(tx);
   }
 }
@@ -601,7 +654,7 @@ async function buildAndSubmitInner(ops, kp, memo = null) {
     fee: StellarSdk.BASE_FEE, networkPassphrase: PASSPHRASE,
   });
   ops.forEach((op) => builder.addOperation(op));
-  if (memo) builder.addMemo(StellarSdk.Memo.text(memo.slice(0, 28)));
+  if (memo) builder.addMemo(StellarSdk.Memo.text(memoText(memo)));
   const tx = builder.setTimeout(180).build();
   tx.sign(kp);
   return { hash: await submitFeeBumped(tx) };
@@ -616,20 +669,22 @@ async function onboardSponsored(kp, seedXlm) {
     const r = await fetch("/api/onboard", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ publicKey: kp.publicKey(), seedXlm }),
+      signal: AbortSignal.timeout(90000),
     });
-    if (r.status === 404) throw new Error("network: no sponsor service");
-    const data = await r.json();
+    if (!String(r.headers.get("content-type") || "").includes("json"))
+      throw new Error("network: no sponsor service");
+    const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || "onboarding failed");
     if (data.exists) return null;
     const tx = StellarSdk.TransactionBuilder.fromXDR(data.xdr, PASSPHRASE);
     tx.sign(kp);
     return await submitHorizon(tx);
   } catch (e) {
-    if (!/fetch|network/i.test(e.message)) throw e;
+    if (!/fetch|network|abort|timeout/i.test(e.message || "")) throw e;
     // Static hosting fallback (GitHub Pages demo): Friendbot funds the
     // testnet account, then it adds its own FLOW trustline.
     try { await horizon.loadAccount(kp.publicKey()); return null; } catch {}
-    const fb = await fetch("https://friendbot.stellar.org/?addr=" + kp.publicKey());
+    const fb = await fetch("https://friendbot.stellar.org/?addr=" + encodeURIComponent(kp.publicKey()));
     if (!fb.ok) throw new Error("Friendbot funding failed");
     const account = await horizon.loadAccount(kp.publicKey());
     const tx = new StellarSdk.TransactionBuilder(account, {
@@ -648,12 +703,15 @@ async function registerUsername(username, kp) {
     StellarSdk.nativeToScVal(kp.publicKey(), { type: "address" }),
   ], kp);
 }
-function adoptAccount(username, kp) {
+async function adoptAccount(username, kp) {
   const users = store.users; users[username] = kp.publicKey(); store.users = users;
   const me = { username, publicKey: kp.publicKey(), secret: kp.secret() };
   const accounts = store.accounts; accounts[username] = me; store.accounts = accounts;
-  store.me = me;
   resolveCache[username] = kp.publicKey();
+  // Per-account settings isolation on EVERY entry path (create/claim
+  // included) — otherwise the previous account's schedules could run
+  // from this account's balance.
+  await switchToAccount(me);
 }
 
 // Tabs (sidebar on desktop, bottom nav on mobile) + quick-action chips.
@@ -685,21 +743,25 @@ document.querySelectorAll("[data-goto]").forEach((btn) =>
 
 // Onboarding: sponsored account + on-chain username, no Friendbot, no gas.
 $("create-account").addEventListener("click", async (ev) => {
-  const username = $("username").value.trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-    return out("onboard-out", "Usernames are 3–20 letters, numbers or underscores.", false);
-  }
+  const username = normUser($("username").value);
+  if (usernameError(username)) return out("onboard-out", usernameError(username), false);
   ev.target.disabled = true;
   try {
     if (await resolveUsername(username)) {
       return out("onboard-out", `@${username} is already registered on-chain. Pick another.`, false);
     }
-    const kp = StellarSdk.Keypair.random();
+    const pending = lsGet("starflow-pending-create", null);
+    const kp = pending?.username === username && pending.secret
+      ? StellarSdk.Keypair.fromSecret(pending.secret)
+      : StellarSdk.Keypair.random();
+    localStorage.setItem("starflow-pending-create",
+      JSON.stringify({ username, secret: kp.secret() }));
     out("onboard-out", "Creating your sponsored account on Stellar testnet…");
     const onboardHash = await onboardSponsored(kp, 100);
     out("onboard-out", "Registering your username on-chain…");
     const reg = await registerUsername(username, kp);
-    adoptAccount(username, kp);
+    await adoptAccount(username, kp);
+    localStorage.removeItem("starflow-pending-create");
     out("onboard-out",
       `Welcome, @${username}. Your account was sponsored into existence — reserves and fees ` +
       `covered, 100 testnet XLM seeded, username registered on-chain. ` +
@@ -712,7 +774,7 @@ $("create-account").addEventListener("click", async (ev) => {
     $("onboard-form").classList.add("hidden");
     $("create-account").classList.add("hidden");
     renderAllLists();
-  } catch (e) { out("onboard-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("onboard-out", e); } finally { ev.target.disabled = false; }
 });
 
 // Claim link: the secret in the fragment IS the claimant account. Claiming
@@ -720,9 +782,9 @@ $("create-account").addEventListener("click", async (ev) => {
 // it, then claims every claimable balance waiting for it — fees sponsored.
 let claimSecret = null;
 $("claim-btn").addEventListener("click", async (ev) => {
-  const username = $("claim-username").value.trim().toLowerCase();
+  const username = normUser($("claim-username").value);
   if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-    return out("claim-out", "Usernames are 3–20 letters, numbers or underscores.", false);
+    return out("claim-out", usernameError(username), false);
   }
   if (!claimSecret) return out("claim-out", "This claim link is incomplete.", false);
   ev.target.disabled = true;
@@ -732,6 +794,10 @@ $("claim-btn").addEventListener("click", async (ev) => {
     if (takenBy && takenBy !== kp.publicKey()) {
       return out("claim-out", `@${username} is already registered on-chain. Pick another.`, false);
     }
+    const pre = await horizon.claimableBalances().claimant(kp.publicKey()).limit(50).call()
+      .catch(() => null);
+    if (pre && !pre.records.length)
+      return out("claim-out", "No claimable balance is waiting for this link — it may already have been claimed.", false);
     out("claim-out", "Creating your sponsored account…");
     await onboardSponsored(kp, 0);
     if (!takenBy) {
@@ -747,7 +813,7 @@ $("claim-btn").addEventListener("click", async (ev) => {
         return nowSec < t;
       }
       if (pred.abs_before_epoch) return nowSec < Number(pred.abs_before_epoch);
-      if (pred.rel_before) return true;
+      if (pred.rel_before) return false; // expiry handled by sender reclaim
       if (pred.not) return !claimableNow(pred.not);
       if (pred.and) return pred.and.every(claimableNow);
       if (pred.or) return pred.or.some(claimableNow);
@@ -769,7 +835,7 @@ $("claim-btn").addEventListener("click", async (ev) => {
     const ops = page.records.map((r) =>
       StellarSdk.Operation.claimClaimableBalance({ balanceId: r.id }));
     const res = await buildAndSubmit(ops, kp);
-    adoptAccount(username, kp);
+    await adoptAccount(username, kp);
     history.replaceState(null, "", location.pathname);
     const summary = Object.entries(byAsset)
       .map(([c, a]) => `${fmt(a)} ${c}`).join(" + ");
@@ -781,7 +847,7 @@ $("claim-btn").addEventListener("click", async (ev) => {
     $("claim-form").classList.add("hidden");
     $("claim-btn").classList.add("hidden");
     renderAllLists();
-  } catch (e) { out("claim-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("claim-out", e); } finally { ev.target.disabled = false; }
 });
 
 // Pay a registered username directly, or lock a claimable balance + link.
@@ -846,21 +912,28 @@ async function sendPay(to, amount, expirySecs = 0, note = "") {
   const { ops, link, claimMeta } = await payOp(to, amount, "XLM", expirySecs);
   const res = await buildAndSubmit(ops, myKeypair(), note || null);
   if (claimMeta) {
-    const sent = lsGet("starflow-sent-claims", []);
+    const sent = lsArray("starflow-sent-claims");
     sent.unshift({ ...claimMeta, hash: res.hash });
     lsSet("starflow-sent-claims", sent.slice(0, 24));
+    if (link) {
+      const links = lsGet("starflow-claim-links", {});
+      links[claimMeta.id] = link;
+      localStorage.setItem("starflow-claim-links", JSON.stringify(links));
+    }
     renderSentClaims();
   }
   return { hash: res.hash, link };
 }
 function renderSentClaims() {
   const el = $("sent-claims"); if (!el) return;
-  const sent = lsGet("starflow-sent-claims", []);
+  const sent = lsArray("starflow-sent-claims");
   el.innerHTML = sent.length ? sent.map((c) => {
     const expired = c.expiresAt && Date.now() > c.expiresAt;
     return `<div class="card"><h4>${fmt(c.amount)} ${esc(c.asset)} to @${esc(c.to)}</h4>
       <p>${c.expiresAt ? (expired ? "Expired — reclaimable by you."
         : "Expires " + fmtDate(c.expiresAt)) : "No expiry."}</p>
+      ${lsGet("starflow-claim-links", {})[c.id] && !expired
+        ? linkBox(lsGet("starflow-claim-links", {})[c.id], "Scan to claim") : ""}
       ${expired ? `<button class="btn small" type="button" data-reclaim="${esc(c.id)}">Reclaim my money</button>` : ""}
       <div class="out" id="reclaim-out-${esc(c.id)}"></div></div>`;
   }).join("")
@@ -870,7 +943,7 @@ function renderSentClaims() {
     b.addEventListener("click", () => reclaimClaim(b.dataset.reclaim)));
 }
 async function reclaimClaim(id) {
-  const c = lsGet("starflow-sent-claims", []).find((x) => x.id === id);
+  const c = lsArray("starflow-sent-claims").find((x) => x.id === id);
   if (!c) return;
   const outId = "reclaim-out-" + id;
   try {
@@ -878,12 +951,14 @@ async function reclaimClaim(id) {
       .claimant(myKeypair().publicKey()).limit(50).call();
     const bal = page.records.find((r) =>
       r.sponsor === myKeypair().publicKey() &&
+      Number(r.amount) === Number(c.amount) &&
+      (r.asset === "native" ? "XLM" : r.asset.split(":")[0]) === c.asset &&
       r.claimants.some((cl) => cl.destination === c.claimant));
     if (!bal) throw new Error("Nothing to reclaim — already claimed or reclaimed.");
     const res = await buildAndSubmit([
       StellarSdk.Operation.claimClaimableBalance({ balanceId: bal.id })]);
     lsSet("starflow-sent-claims",
-      lsGet("starflow-sent-claims", []).filter((x) => x.id !== id));
+      lsArray("starflow-sent-claims").filter((x) => x.id !== id));
     out(outId, `Reclaimed ${fmt(c.amount)} ${esc(c.asset)}. ` +
       `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
     renderSentClaims(); await refreshBalance();
@@ -897,22 +972,25 @@ async function reclaimClaim(id) {
 // back) unconditionally until the heir does. The contest window is
 // enforced by the ledger, not by Starflow. Heir must be registered,
 // so no secret ever changes hands. Records stay in this browser.
-function predicateClaimableNow(pred, nowSec = Math.floor(Date.now() / 1000)) {
+function predicateClaimableNow(pred, nowSec = Math.floor(Date.now() / 1000), createdAt = null) {
   if (!pred || pred.unconditional) return true;
   if (pred.abs_before) {
     const t = Number(pred.abs_before) || Date.parse(pred.abs_before) / 1000;
     return nowSec < t;
   }
   if (pred.abs_before_epoch) return nowSec < Number(pred.abs_before_epoch);
-  if (pred.rel_before) return true;
-  if (pred.not) return !predicateClaimableNow(pred.not, nowSec);
-  if (pred.and) return pred.and.every((x) => predicateClaimableNow(x, nowSec));
-  if (pred.or) return pred.or.some((x) => predicateClaimableNow(x, nowSec));
+  if (pred.rel_before) {
+    if (!createdAt) return false;
+    return nowSec < Date.parse(createdAt) / 1000 + Number(pred.rel_before);
+  }
+  if (pred.not) return !predicateClaimableNow(pred.not, nowSec, createdAt);
+  if (pred.and) return pred.and.every((x) => predicateClaimableNow(x, nowSec, createdAt));
+  if (pred.or) return pred.or.some((x) => predicateClaimableNow(x, nowSec, createdAt));
   return true;
 }
 function renderLegacies() {
   const el = $("legacy-list"); if (!el) return;
-  const list = lsGet("starflow-legacies", []);
+  const list = lsArray("starflow-legacies");
   el.innerHTML = list.length ? list.map((l) => {
     const open = Date.now() >= l.unlockAt;
     return `<div class="card"><h4>${fmt(l.amount)} XLM legacy for @${esc(l.to)}</h4>
@@ -925,30 +1003,33 @@ function renderLegacies() {
   el.querySelectorAll("[data-legacy-cancel]").forEach((b) =>
     b.addEventListener("click", () => cancelLegacy(b.dataset.legacyCancel)));
 }
-async function findLegacyBalance(heirsAddr) {
+async function findLegacyBalance(heirsAddr, rec = null) {
   const page = await horizon.claimableBalances()
     .claimant(myKeypair().publicKey()).limit(50).call();
   return page.records.find((r) =>
-    r.sponsor === myKeypair().publicKey() &&
-    r.claimants.some((c) => c.destination === heirsAddr));
+    r.sponsor === myKeypair().publicKey() && r.asset === "native" &&
+    (!rec || Number(r.amount) === Number(rec.amount)) &&
+    r.claimants.some((c) => c.destination === heirsAddr && c.predicate?.not) &&
+    r.claimants.some((c) => c.destination === myKeypair().publicKey() &&
+      c.predicate?.unconditional));
 }
 async function cancelLegacy(id) {
-  const l = lsGet("starflow-legacies", []).find((x) => x.id === id);
+  const l = lsArray("starflow-legacies").find((x) => x.id === id);
   if (!l) return;
   try {
-    const bal = await findLegacyBalance(l.heir);
+    const bal = await findLegacyBalance(l.heir, l);
     if (!bal) throw new Error("Nothing to cancel — already claimed or cancelled.");
     const res = await buildAndSubmit([
       StellarSdk.Operation.claimClaimableBalance({ balanceId: bal.id })]);
     lsSet("starflow-legacies",
-      lsGet("starflow-legacies", []).filter((x) => x.id !== id));
+      lsArray("starflow-legacies").filter((x) => x.id !== id));
     out("legacy-out", `Legacy cancelled, ${fmt(l.amount)} XLM is back with you. ` +
       `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
     renderLegacies(); await refreshBalance();
-  } catch (e) { out("legacy-out-" + id, errText(e), false); }
+  } catch (e) { outErr("legacy-out-" + id, e); }
 }
 $("legacy-create")?.addEventListener("click", async (ev) => {
-  const to = $("legacy-to").value.trim().toLowerCase();
+  const to = normUser($("legacy-to").value);
   const amount = $("legacy-amount").value;
   const secs = Number($("legacy-unlock").value || 0);
   if (!validUsername(to)) return out("legacy-out", "Usernames are 3–20 letters, numbers or underscores.", false);
@@ -970,7 +1051,7 @@ $("legacy-create")?.addEventListener("click", async (ev) => {
       ],
     });
     const res = await buildAndSubmit([op], myKeypair(), "Starflow legacy");
-    const list = lsGet("starflow-legacies", []);
+    const list = lsArray("starflow-legacies");
     list.unshift({ id: Date.now() + "-" + to, to, heir,
       amount: String(amount), unlockAt: unlockSec * 1000, hash: res.hash });
     lsSet("starflow-legacies", list.slice(0, 24));
@@ -978,7 +1059,7 @@ $("legacy-create")?.addEventListener("click", async (ev) => {
       `${fmtDate(unlockSec * 1000)}. Until they claim, you can cancel it below. ` +
       `<a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
     renderLegacies(); await refreshBalance();
-  } catch (e) { out("legacy-out", errText(e), false); }
+  } catch (e) { outErr("legacy-out", e); }
   finally { ev.target.disabled = false; }
 });
 $("legacy-check")?.addEventListener("click", async (ev) => {
@@ -990,7 +1071,7 @@ $("legacy-check")?.addEventListener("click", async (ev) => {
     const mine = page.records.filter((r) => {
       if (r.sponsor === myKeypair().publicKey()) return false;
       const c = (r.claimants || []).find((x) => x.destination === myKeypair().publicKey());
-      return c && predicateClaimableNow(c.predicate);
+      return c && c.predicate?.not && predicateClaimableNow(c.predicate, Math.floor(Date.now()/1000), r.created_at);
     });
     const el = $("legacy-incoming");
     el.innerHTML = mine.length ? mine.map((r) => {
@@ -1008,14 +1089,14 @@ $("legacy-check")?.addEventListener("click", async (ev) => {
             StellarSdk.Operation.claimClaimableBalance({ balanceId: b.dataset.legacyClaim })]);
           out("legacy-out", `Legacy claimed. <a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
           el.innerHTML = ""; await refreshBalance();
-        } catch (e) { out("legacy-out", errText(e), false); b.disabled = false; }
+        } catch (e) { outErr("legacy-out", e); b.disabled = false; }
       }));
-  } catch (e) { out("legacy-out", errText(e), false); }
+  } catch (e) { outErr("legacy-out", e); }
   finally { ev.target.disabled = false; }
 });
 
 $("pay-send").addEventListener("click", async (ev) => {
-  const to = $("pay-to").value.trim().toLowerCase();
+  const to = normUser($("pay-to").value);
   const amount = $("pay-amount").value;
   if (!validUsername(to)) return out("pay-out", "Usernames are 3–20 letters, numbers or underscores.", false);
   if (isSelf(to)) return out("pay-out", "That is your own username.", false);
@@ -1029,13 +1110,13 @@ $("pay-send").addEventListener("click", async (ev) => {
               linkBox(link, "Scan to claim") : ""));
     saveContact(to, false);
     await refreshBalance();
-  } catch (e) { out("pay-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("pay-out", e); } finally { ev.target.disabled = false; }
 });
 
 // ---- Contacts (this browser) ----
 function saveContact(username, announce = true) {
   if (!/^[a-z0-9_]{3,20}$/.test(username)) return;
-  const contacts = lsGet("starflow-contacts", []);
+  const contacts = lsArray("starflow-contacts");
   if (!contacts.includes(username)) {
     contacts.unshift(username);
     lsSet("starflow-contacts", contacts.slice(0, 24));
@@ -1044,7 +1125,7 @@ function saveContact(username, announce = true) {
   if (announce) out("pay-out", `Saved @${username} to your contacts.`);
 }
 function renderContacts() {
-  const contacts = lsGet("starflow-contacts", []);
+  const contacts = lsArray("starflow-contacts").filter((c) => validUsername(c));
   $("contact-list").innerHTML = contacts.length
     ? contacts.map((c) => `<span class="contact" data-contact="${esc(c)}" role="button" tabindex="0">
         <span class="avatar">${esc(c[0].toUpperCase())}</span>@${esc(c)}
@@ -1065,12 +1146,12 @@ function renderContacts() {
   $("contact-list").querySelectorAll("[data-del-contact]").forEach((b) =>
     b.addEventListener("click", () => {
       lsSet("starflow-contacts",
-        lsGet("starflow-contacts", []).filter((c) => c !== b.dataset.delContact));
+        lsArray("starflow-contacts").filter((c) => c !== b.dataset.delContact));
       renderContacts();
     }));
 }
 $("contact-save").addEventListener("click", () => {
-  const to = $("pay-to").value.trim().toLowerCase();
+  const to = normUser($("pay-to").value);
   if (!validUsername(to)) return out("pay-out", "Type a valid username first, then save it as a contact.", false);
   saveContact(to);
 });
@@ -1147,14 +1228,14 @@ $("request-pay-btn").addEventListener("click", async (ev) => {
     pendingRequest = null;
     $("request-panel").style.display = "none";
     await refreshBalance();
-  } catch (e) { out("request-pay-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("request-pay-out", e); } finally { ev.target.disabled = false; }
 });
 
 // ---- Recurring payments ----
 const everyLabel = (ms) => ({ 60000: "minute", 86400000: "day",
   604800000: "week", 2592000000: "month" }[ms] || `${Math.round(ms / 1000)}s`);
 function renderRecurring() {
-  const list = lsGet("starflow-recurring", []);
+  const list = lsArray("starflow-recurring");
   $("rec-list").innerHTML = list.length
     ? list.map((r) => `<div class="card">
         <h4>${fmt(r.amount)} XLM → @${esc(r.to)}</h4>
@@ -1162,8 +1243,8 @@ function renderRecurring() {
            ${r.nextDue <= Date.now() ? '<span class="pill warn">due now</span>' : ""}
            ${r.lastHash ? `<br>Last run <a href="${explorerTx(r.lastHash)}" target="_blank">tx</a> ${fmtDate(r.lastRun)}` : ""}</p>
         <div class="row-btns">
-          <button class="btn small" type="button" data-rec-run="${r.id}">Run now</button>
-          <button class="btn ghost small" type="button" data-rec-del="${r.id}">Cancel</button>
+          <button class="btn small" type="button" data-rec-run="${esc(r.id)}">Run now</button>
+          <button class="btn ghost small" type="button" data-rec-del="${esc(r.id)}">Cancel</button>
         </div></div>`).join("")
     : `<div class="empty">No recurring payments yet. Schedule one above — it runs from this dashboard when due.</div>`;
   $("rec-list").querySelectorAll("[data-rec-run]").forEach((b) =>
@@ -1171,7 +1252,7 @@ function renderRecurring() {
   $("rec-list").querySelectorAll("[data-rec-del]").forEach((b) =>
     b.addEventListener("click", () => {
       lsSet("starflow-recurring",
-        lsGet("starflow-recurring", []).filter((r) => r.id !== b.dataset.recDel));
+        lsArray("starflow-recurring").filter((r) => r.id !== b.dataset.recDel));
       renderRecurring();
     }));
 }
@@ -1183,11 +1264,13 @@ async function runRecurring(id) {
   finally { inFlight.delete("rec:" + id); }
 }
 async function runRecurringInner(id) {
-  const list = lsGet("starflow-recurring", []);
+  const list = lsArray("starflow-recurring");
   const r = list.find((x) => x.id === id);
   if (!r) return;
+  if (!validUsername(r.to) || isSelf(r.to) || !validAmount(r.amount) || !(r.everyMs > 0))
+    return out("rec-out", "That schedule is damaged — cancel it and create a new one.", false);
   try {
-    const { hash, link } = await sendPay(r.to, r.amount);
+    const { hash, link } = await sendPay(r.to, r.amount, 604800);
     r.lastRun = Date.now(); r.lastHash = hash;
     r.nextDue = Date.now() + r.everyMs;
     lsSet("starflow-recurring", list);
@@ -1200,16 +1283,16 @@ async function runRecurringInner(id) {
   } catch (e) {
     r.retryAfter = Date.now() + 5 * 60_000;
     lsSet("starflow-recurring", list); renderRecurring();
-    out("rec-out", errText(e), false);
+    outErr("rec-out", e);
   }
 }
 $("rec-create").addEventListener("click", () => {
-  const to = $("rec-to").value.trim().toLowerCase();
-  const amount = Number($("rec-amount").value);
+  const to = normUser($("rec-to").value);
+  const amount = $("rec-amount").value;
   const everyMs = Number($("rec-every").value);
   if (!validUsername(to) || isSelf(to)) return out("rec-out", "Enter someone else's valid username.", false);
   if (!validAmount(amount)) return out("rec-out", "Enter a valid amount.", false);
-  const list = lsGet("starflow-recurring", []);
+  const list = lsArray("starflow-recurring");
   list.unshift({ id: "rec-" + Date.now(), to, amount, everyMs,
     nextDue: Date.now() + everyMs, createdAt: Date.now() });
   lsSet("starflow-recurring", list);
@@ -1219,7 +1302,7 @@ $("rec-create").addEventListener("click", () => {
   renderRecurring();
 });
 async function runDueRecurring(announce) {
-  const due = lsGet("starflow-recurring", []).filter((r) =>
+  const due = lsArray("starflow-recurring").filter((r) =>
     r.nextDue <= Date.now() && !(r.retryAfter > Date.now()));
   if (!due.length) {
     if (announce) out("rec-out", "Nothing due right now.");
@@ -1258,6 +1341,7 @@ $("payroll-file").addEventListener("change", async (ev) => {
   const file = ev.target.files[0];
   ev.target.value = "";
   if (!file) return;
+  if (file.size > 1024 * 1024) return out("payroll-out", "That file is over 1 MB — payroll CSVs are tiny.", false);
   try {
     const { entries, errors } = parsePayrollCsv(await file.text());
     if (!entries.length) {
@@ -1277,11 +1361,11 @@ $("payroll-file").addEventListener("change", async (ev) => {
           errors.map((e) => `line ${e.line} (${e.message})`).join(", ") + "."
         : " Check the totals, then run payroll."),
       !errors.length);
-  } catch (e) { out("payroll-out", errText(e), false); }
+  } catch (e) { outErr("payroll-out", e); }
 });
 async function runPayroll(entries) {
   const built = [];
-  for (const e of entries) built.push({ ...e, ...(await payOp(e.name, e.amt, e.asset)) });
+  for (const e of entries) built.push({ ...e, ...(await payOp(e.name, e.amt, e.asset, 604800)) });
   const res = await buildAndSubmit(built.flatMap((b) => b.ops));
   const batch = {
     id: "batch-" + Date.now(), at: Date.now(), hash: res.hash,
@@ -1289,7 +1373,7 @@ async function runPayroll(entries) {
     entries: built.map((b) => ({ name: b.name, amt: b.amt, asset: b.asset,
       link: b.link || null, converted: !!b.converted })),
   };
-  const batches = lsGet("starflow-payroll-batches", []);
+  const batches = lsArray("starflow-payroll-batches");
   batches.unshift({ ...batch, entries: batch.entries
     .map((e) => ({ ...e, link: null })) });
   lsSet("starflow-payroll-batches", batches.slice(0, 30));
@@ -1307,16 +1391,16 @@ function payrollSummaryHtml(batch) {
   return `Payroll done: ${batch.entries.length} people, ${totalText}, one transaction, fee sponsored. ` +
     `<a href="${explorerTx(batch.hash)}" target="_blank">View transaction</a>` +
     batch.entries.filter((b) => b.link).map((b) =>
-      `<br>Claim link for @${b.name}:` + linkBox(b.link, "Scan to claim")).join("");
+      `<br>Claim link for @${esc(b.name)}:` + linkBox(b.link, "Scan to claim")).join("");
 }
 function payrollError(entries) {
   if (!entries.length) return "Add at least one person.";
   if (entries.length > 40) return "At most 40 people per payroll transaction.";
   for (const e of entries) {
-    if (!validUsername(e.name)) return `@${e.name || "?"} is not a valid username.`;
+    if (!validUsername(e.name)) return `@${esc(e.name || "?")} is not a valid username.`;
     if (isSelf(e.name)) return "You cannot put yourself on payroll.";
-    if (!validAmount(e.amt)) return `Invalid amount for @${e.name}.`;
-    if (!["XLM", "FLOW", "USDC"].includes(e.asset)) return `Unknown asset for @${e.name} — XLM, FLOW or USDC.`;
+    if (!validAmount(e.amt)) return `Invalid amount for @${esc(e.name)}.`;
+    if (!["XLM", "FLOW", "USDC"].includes(e.asset)) return `Unknown asset for @${esc(e.name)} — XLM, FLOW or USDC.`;
   }
   const names = entries.map((e) => e.name);
   if (new Set(names).size !== names.length) return "Duplicate username in the list.";
@@ -1332,7 +1416,7 @@ $("payroll-send").addEventListener("click", async (ev) => {
     out("payroll-out", payrollSummaryHtml(batch));
     renderPayrollExtras();
     await refreshBalance();
-  } catch (e) { out("payroll-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("payroll-out", e); } finally { ev.target.disabled = false; }
 });
 
 function slipText(batch, e) {
@@ -1352,10 +1436,10 @@ function slipText(batch, e) {
   ].join("\n");
 }
 function renderPayrollExtras() {
-  const batches = lsGet("starflow-payroll-batches", []);
+  const batches = lsArray("starflow-payroll-batches");
   const latest = batches[0];
   $("slip-list").innerHTML = latest
-    ? latest.entries.map((e, i) => `<div class="slip">
+    ? (latest.entries || []).map((e, i) => `<div class="slip">
         <h4 style="margin:0">Payslip — @${esc(e.name)}</h4>
         <pre>${esc(slipText(latest, e))}</pre>
         <button class="btn ghost small" type="button" data-slip="${i}">Download payslip (.txt)</button>
@@ -1372,16 +1456,16 @@ function renderPayrollExtras() {
       URL.revokeObjectURL(a.href);
     }));
 
-  const scheds = lsGet("starflow-payroll-schedules", []);
+  const scheds = lsArray("starflow-payroll-schedules");
   $("payroll-sched-list").innerHTML = scheds.length
     ? scheds.map((s) => `<div class="card">
         <h4>${esc(s.name)}</h4>
-        <p>${s.entries.length} people · every ${everyLabel(s.everyMs)} · next due ${fmtDate(s.nextDue)}
+        <p>${(s.entries || []).length} people · every ${everyLabel(s.everyMs)} · next due ${fmtDate(s.nextDue)}
            ${s.nextDue <= Date.now() ? '<span class="pill warn">due now</span>' : ""}
            ${s.lastHash ? `<br>Last run <a href="${explorerTx(s.lastHash)}" target="_blank">tx</a>` : ""}</p>
         <div class="row-btns">
-          <button class="btn small" type="button" data-psched-run="${s.id}">Run now</button>
-          <button class="btn ghost small" type="button" data-psched-del="${s.id}">Cancel</button>
+          <button class="btn small" type="button" data-psched-run="${esc(s.id)}">Run now</button>
+          <button class="btn ghost small" type="button" data-psched-del="${esc(s.id)}">Cancel</button>
         </div></div>`).join("")
     : `<div class="empty">No scheduled payroll yet.</div>`;
   $("payroll-sched-list").querySelectorAll("[data-psched-run]").forEach((b) =>
@@ -1389,14 +1473,14 @@ function renderPayrollExtras() {
   $("payroll-sched-list").querySelectorAll("[data-psched-del]").forEach((b) =>
     b.addEventListener("click", () => {
       lsSet("starflow-payroll-schedules",
-        lsGet("starflow-payroll-schedules", []).filter((s) => s.id !== b.dataset.pschedDel));
+        lsArray("starflow-payroll-schedules").filter((s) => s.id !== b.dataset.pschedDel));
       renderPayrollExtras();
     }));
 
   $("payroll-batch-list").innerHTML = batches.length
     ? `<ul class="history">${batches.map((b) => `<li>
-        <span>${fmtDate(b.at)} · ${b.entries.length} people
-          <span class="muted">(${b.entries.map((e) => `@${esc(e.name)} ${fmt(e.amt)} ${e.asset}`).join(", ")})</span></span>
+        <span>${fmtDate(b.at)} · ${(b.entries || []).length} people
+          <span class="muted">(${(b.entries || []).map((e) => `@${esc(e.name)} ${fmt(e.amt)} ${e.asset}`).join(", ")})</span></span>
         <span><a href="${explorerTx(b.hash)}" target="_blank">tx</a></span></li>`).join("")}</ul>`
     : `<div class="empty">No batches yet.</div>`;
 }
@@ -1407,9 +1491,11 @@ async function runPayrollSchedule(id) {
   finally { inFlight.delete("psched:" + id); }
 }
 async function runPayrollScheduleInner(id) {
-  const scheds = lsGet("starflow-payroll-schedules", []);
+  const scheds = lsArray("starflow-payroll-schedules");
   const s = scheds.find((x) => x.id === id);
   if (!s) return;
+  const perr = payrollError(s.entries || []);
+  if (perr || !(s.everyMs > 0)) return out("payroll-sched-out", perr || "That schedule is damaged.", false);
   try {
     const batch = await runPayroll(s.entries);
     s.lastRun = Date.now(); s.lastHash = batch.hash;
@@ -1422,7 +1508,7 @@ async function runPayrollScheduleInner(id) {
   } catch (e) {
     s.retryAfter = Date.now() + 5 * 60_000;
     lsSet("starflow-payroll-schedules", scheds);
-    out("payroll-sched-out", errText(e), false);
+    outErr("payroll-sched-out", e);
   }
 }
 $("payroll-sched-create").addEventListener("click", () => {
@@ -1431,7 +1517,7 @@ $("payroll-sched-create").addEventListener("click", () => {
   const everyMs = Number($("payroll-sched-every").value);
   const perr = payrollError(entries);
   if (perr) return out("payroll-sched-out", perr, false);
-  const scheds = lsGet("starflow-payroll-schedules", []);
+  const scheds = lsArray("starflow-payroll-schedules");
   scheds.unshift({ id: "psched-" + Date.now(), name, entries, everyMs,
     nextDue: Date.now() + everyMs });
   lsSet("starflow-payroll-schedules", scheds);
@@ -1441,15 +1527,15 @@ $("payroll-sched-create").addEventListener("click", () => {
   renderPayrollExtras();
 });
 async function runDuePayroll() {
-  for (const s of lsGet("starflow-payroll-schedules", [])
+  for (const s of lsArray("starflow-payroll-schedules")
       .filter((x) => x.nextDue <= Date.now() && !(x.retryAfter > Date.now())))
     await runPayrollSchedule(s.id);
 }
 
 // ---- Escrow (v1 simple) via Soroban ----
 $("escrow-create").addEventListener("click", async (ev) => {
-  const to = $("escrow-to").value.trim().toLowerCase();
-  const amount = Number($("escrow-amount").value);
+  const to = normUser($("escrow-to").value);
+  const amount = $("escrow-amount").value;
   const days = Number($("escrow-days").value);
   if (!validUsername(to) || isSelf(to)) return out("escrow-out", "Enter the freelancer's valid username (not your own).", false);
   if (!validAmount(amount)) return out("escrow-out", "Enter a valid amount.", false);
@@ -1466,7 +1552,7 @@ $("escrow-create").addEventListener("click", async (ev) => {
       StellarSdk.nativeToScVal(kp.publicKey(), { type: "address" }),
       StellarSdk.nativeToScVal(beneficiary, { type: "address" }),
       StellarSdk.nativeToScVal(NATIVE_SAC, { type: "address" }),
-      StellarSdk.nativeToScVal(BigInt(Math.round(amount * 1e7)), { type: "i128" }),
+      StellarSdk.nativeToScVal(toStroops(amount), { type: "i128" }),
       StellarSdk.nativeToScVal(BigInt(deadline), { type: "u64" }),
     ]);
     const id = StellarSdk.scValToNative(value);
@@ -1474,7 +1560,7 @@ $("escrow-create").addEventListener("click", async (ev) => {
     out("escrow-out", `Escrow #${id} locked: ${fmt(amount)} XLM for @${to}, refund unlocks in ${days} days. ` +
       `<a href="${explorerTx(hash)}" target="_blank">View transaction</a>`);
     await refreshBalance();
-  } catch (e) { out("escrow-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("escrow-out", e); } finally { ev.target.disabled = false; }
 });
 
 for (const [btnId, fn, verb] of [["escrow-release", "release", "Released"], ["escrow-refund", "refund", "Refunded"]]) {
@@ -1487,7 +1573,7 @@ for (const [btnId, fn, verb] of [["escrow-release", "release", "Released"], ["es
         [StellarSdk.nativeToScVal(BigInt(id), { type: "u64" })]);
       out("escrow-action-out", `${verb} escrow #${id}. <a href="${explorerTx(hash)}" target="_blank">View transaction</a>`);
       await refreshBalance();
-    } catch (e) { out("escrow-action-out", errText(e), false); } finally { ev.target.disabled = false; }
+    } catch (e) { outErr("escrow-action-out", e); } finally { ev.target.disabled = false; }
   });
 }
 
@@ -1497,7 +1583,7 @@ function msContract() {
     throw new Error("Escrow-v2 contract not configured (deploy it and restart the server).");
   return CONFIG.escrowV2Contract;
 }
-const stroops = (xlm) => BigInt(Math.round(Number(xlm) * 1e7));
+const stroops = (xlm) => toStroops(xlm);
 const fromStroops = (v) => Number(v) / 1e7;
 function deadlineNote(deadlineSec) {
   const ms = deadlineSec * 1000 - Date.now();
@@ -1524,18 +1610,18 @@ function msStatusText(id, e) {
     deadlineNote(Number(e.deadline));
 }
 function rememberEscrow(rec) {
-  const list = lsGet("starflow-ms-escrows", []);
+  const list = lsArray("starflow-ms-escrows");
   const i = list.findIndex((x) => String(x.id) === String(rec.id));
   if (i >= 0) list[i] = { ...list[i], ...rec }; else list.unshift(rec);
   lsSet("starflow-ms-escrows", list.slice(0, 20));
   renderMsList();
 }
 function renderMsList() {
-  const list = lsGet("starflow-ms-escrows", []);
+  const list = lsArray("starflow-ms-escrows");
   $("ms-list").innerHTML = list.length
     ? list.map((r) => `<div class="card">
         <h4>Milestone escrow #${esc(r.id)} → @${esc(r.to)}</h4>
-        <p>${r.milestones.map((m) => fmt(m)).join(" + ")} XLM · arbiter @${esc(r.arbiter)}<br>
+        <p>${(r.milestones || []).map((m) => fmt(m)).join(" + ")} XLM · arbiter @${esc(r.arbiter)}<br>
            ${deadlineNote(r.deadline)}</p>
         <div class="row-btns">
           <button class="btn ghost small" type="button" data-ms-open="${esc(r.id)}">Open</button>
@@ -1548,8 +1634,8 @@ function renderMsList() {
     }));
 }
 $("ms-create").addEventListener("click", async (ev) => {
-  const to = $("ms-to").value.trim().toLowerCase();
-  const arbiterName = $("ms-arbiter").value.trim().toLowerCase();
+  const to = normUser($("ms-to").value);
+  const arbiterName = normUser($("ms-arbiter").value);
   const milestones = $("ms-amounts").value.split(",").map((s) => s.trim());
   const days = Number($("ms-days").value);
   if (!validUsername(to) || isSelf(to)) return out("ms-out", "Enter the freelancer's valid username (not your own).", false);
@@ -1585,10 +1671,18 @@ $("ms-create").addEventListener("click", async (ev) => {
       `arbiter @${arbiterName}. ${deadlineNote(deadline)} ` +
       `<a href="${explorerTx(hash)}" target="_blank">View transaction</a>`);
     await refreshBalance();
-  } catch (e) { out("ms-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("ms-out", e); } finally { ev.target.disabled = false; }
 });
 
 async function msAction(fn, args, describe) {
+  const btns = ["ms-release","ms-dispute","ms-resolve-ben","ms-resolve-dep","ms-refund","ms-load"]
+    .map($).filter(Boolean);
+  if (btns.some((b) => b.disabled)) return;
+  btns.forEach((b) => b.disabled = true);
+  try { return await msActionInner(fn, args, describe); }
+  finally { btns.forEach((b) => b.disabled = false); }
+}
+async function msActionInner(fn, args, describe) {
   const id = $("ms-id").value;
   if (!/^\d+$/.test(id)) return out("ms-action-out", "Enter a valid milestone escrow ID (0 or more).", false);
   try {
@@ -1600,7 +1694,7 @@ async function msAction(fn, args, describe) {
       `${describe(id)} <a href="${explorerTx(hash)}" target="_blank">View transaction</a><br>` +
       msStatusText(id, state));
     await refreshBalance();
-  } catch (e) { out("ms-action-out", errText(e), false); }
+  } catch (e) { outErr("ms-action-out", e); }
 }
 $("ms-load").addEventListener("click", async () => {
   const id = $("ms-id").value;
@@ -1612,7 +1706,7 @@ $("ms-load").addEventListener("click", async () => {
     out("ms-action-out",
       msStatusText(id, e) +
       `<br><span class="muted">depositor ${esc(dep)} · freelancer ${esc(ben)} · arbiter ${esc(arb)}</span>`);
-  } catch (err) { out("ms-action-out", errText(err), false); }
+  } catch (err) { outErr("ms-action-out", err); }
 });
 $("ms-release").addEventListener("click", () =>
   msAction("release_milestone", [], (id) => `Released next milestone of escrow #${id}.`));
@@ -1631,7 +1725,7 @@ $("ms-refund").addEventListener("click", () =>
 
 // ---- Creator: tips, tiers, subscriptions, split payout, analytics ----
 $("tip-send").addEventListener("click", async (ev) => {
-  const to = $("tip-to").value.trim().toLowerCase();
+  const to = normUser($("tip-to").value);
   const amount = $("tip-amount").value;
   const destCode = $("tip-asset").value;
   if (!validUsername(to) || isSelf(to)) return out("tip-out", "Enter the creator's valid username (not your own).", false);
@@ -1650,7 +1744,8 @@ $("tip-send").addEventListener("click", async (ev) => {
     const path = (best.path || []).map((a) =>
       a.asset_type === "native" ? StellarSdk.Asset.native()
         : new StellarSdk.Asset(a.asset_code, a.asset_issuer));
-    const destMin = (Number(best.destination_amount) * 0.99).toFixed(7);
+    const destMin = (Math.floor(Number(best.destination_amount) * 0.99 * 1e7) / 1e7).toFixed(7);
+    if (Number(destMin) <= 0) return out("tip-out", "That tip is too small to convert — try a larger amount.", false);
     const res = await buildAndSubmit([StellarSdk.Operation.pathPaymentStrictSend({
       sendAsset: StellarSdk.Asset.native(), sendAmount: String(amount),
       destination: dest, destAsset, destMin, path,
@@ -1659,11 +1754,11 @@ $("tip-send").addEventListener("click", async (ev) => {
       `Tipped @${to}: paid ${fmt(amount)} XLM, creator receives ≈${fmt(best.destination_amount)} ${destCode} ` +
       `via path payment. <a href="${explorerTx(res.hash)}" target="_blank">View transaction</a>`);
     await refreshBalance();
-  } catch (e) { out("tip-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("tip-out", e); } finally { ev.target.disabled = false; }
 });
 
 function renderTiers() {
-  const tiers = lsGet("starflow-tiers", [])
+  const tiers = lsArray("starflow-tiers")
     .filter((t) => !store.me || (t.creator || "").toLowerCase() === store.me.username.toLowerCase());
   $("tier-list").innerHTML = tiers.length
     ? tiers.map((t) => {
@@ -1678,14 +1773,14 @@ function renderTiers() {
 $("tier-create").addEventListener("click", () => {
   if (!store.me) return out("tier-out", "Create your account first.", false);
   const name = $("tier-name").value.trim();
-  const price = Number($("tier-price").value);
+  const price = $("tier-price").value;
   const perks = $("tier-perks").value.trim();
   if (!name || name.length > 40) return out("tier-out", "Tier name must be 1–40 characters.", false);
   if (!validAmount(price)) return out("tier-out", "Enter a valid tier price.", false);
-  if (lsGet("starflow-tiers", []).some((t) => t.creator === store.me.username &&
+  if (lsArray("starflow-tiers").some((t) => t.creator === store.me.username &&
       t.name.toLowerCase() === name.toLowerCase()))
     return out("tier-out", "You already have a tier with that name.", false);
-  const tiers = lsGet("starflow-tiers", []);
+  const tiers = lsArray("starflow-tiers");
   tiers.unshift({ id: "tier-" + Date.now(), creator: store.me.username, name, price, perks });
   lsSet("starflow-tiers", tiers);
   const link = `${location.origin}${location.pathname}` +
@@ -1697,7 +1792,7 @@ $("tier-create").addEventListener("click", () => {
 });
 
 function renderSubs() {
-  const subs = lsGet("starflow-subscriptions", []);
+  const subs = lsArray("starflow-subscriptions");
   $("sub-list").innerHTML = subs.length
     ? subs.map((s) => `<div class="card">
         <h4>@${esc(s.to)} · ${esc(s.tier)}</h4>
@@ -1705,8 +1800,8 @@ function renderSubs() {
            ${s.nextDue <= Date.now() ? '<span class="pill warn">due now</span>' : ""}
            <br>${s.periods} period(s) paid${s.lastHash ? ` · <a href="${explorerTx(s.lastHash)}" target="_blank">last tx</a>` : ""}</p>
         <div class="row-btns">
-          <button class="btn small" type="button" data-sub-run="${s.id}">Renew now</button>
-          <button class="btn ghost small" type="button" data-sub-del="${s.id}">Cancel subscription</button>
+          <button class="btn small" type="button" data-sub-run="${esc(s.id)}">Renew now</button>
+          <button class="btn ghost small" type="button" data-sub-del="${esc(s.id)}">Cancel subscription</button>
         </div></div>`).join("")
     : `<div class="empty">No subscriptions yet. Subscribe to a creator above.</div>`;
   $("sub-list").querySelectorAll("[data-sub-run]").forEach((b) =>
@@ -1714,7 +1809,7 @@ function renderSubs() {
   $("sub-list").querySelectorAll("[data-sub-del]").forEach((b) =>
     b.addEventListener("click", () => {
       lsSet("starflow-subscriptions",
-        lsGet("starflow-subscriptions", []).filter((s) => s.id !== b.dataset.subDel));
+        lsArray("starflow-subscriptions").filter((s) => s.id !== b.dataset.subDel));
       renderSubs();
     }));
 }
@@ -1733,9 +1828,11 @@ async function renewSub(id) {
   finally { inFlight.delete("sub:" + id); }
 }
 async function renewSubInner(id) {
-  const subs = lsGet("starflow-subscriptions", []);
+  const subs = lsArray("starflow-subscriptions");
   const s = subs.find((x) => x.id === id);
   if (!s) return;
+  if (!validUsername(s.to) || isSelf(s.to) || !validAmount(s.price) || !(s.everyMs > 0))
+    return out("sub-out", "That subscription is damaged — cancel it and subscribe again.", false);
   try {
     s.lastHash = await paySubscriptionPeriod(s);
     s.periods += 1;
@@ -1749,17 +1846,17 @@ async function renewSubInner(id) {
   } catch (e) {
     s.retryAfter = Date.now() + 5 * 60_000;
     lsSet("starflow-subscriptions", subs);
-    out("sub-out", errText(e), false);
+    outErr("sub-out", e);
   }
 }
 $("sub-create").addEventListener("click", async (ev) => {
-  const to = $("sub-to").value.trim().toLowerCase();
+  const to = normUser($("sub-to").value);
   const tier = $("sub-tier").value.trim() || "Supporter";
-  const price = Number($("sub-price").value);
+  const price = $("sub-price").value;
   const everyMs = Number($("sub-every").value);
   if (!validUsername(to) || isSelf(to)) return out("sub-out", "Enter the creator's valid username (not your own).", false);
   if (!validAmount(price)) return out("sub-out", "Enter a valid tier price.", false);
-  if (lsGet("starflow-subscriptions", []).some((x) => x.to === to &&
+  if (lsArray("starflow-subscriptions").some((x) => x.to === to &&
       x.tier.toLowerCase() === tier.toLowerCase()))
     return out("sub-out", "You already subscribe to that tier.", false);
   ev.target.disabled = true;
@@ -1768,7 +1865,7 @@ $("sub-create").addEventListener("click", async (ev) => {
       periods: 0, nextDue: Date.now() + everyMs, lastHash: null };
     s.lastHash = await paySubscriptionPeriod(s);
     s.periods = 1;
-    const subs = lsGet("starflow-subscriptions", []);
+    const subs = lsArray("starflow-subscriptions");
     subs.unshift(s);
     lsSet("starflow-subscriptions", subs);
     out("sub-out",
@@ -1777,10 +1874,10 @@ $("sub-create").addEventListener("click", async (ev) => {
       `<a href="${explorerTx(s.lastHash)}" target="_blank">View transaction</a>`);
     renderSubs();
     await refreshBalance();
-  } catch (e) { out("sub-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("sub-out", e); } finally { ev.target.disabled = false; }
 });
 async function runDueSubs() {
-  for (const s of lsGet("starflow-subscriptions", [])
+  for (const s of lsArray("starflow-subscriptions")
       .filter((x) => x.nextDue <= Date.now() && !(x.retryAfter > Date.now())))
     await renewSub(s.id);
 }
@@ -1788,7 +1885,7 @@ async function runDueSubs() {
 // Split payout: share of incoming tips to a collaborator, same asset.
 function splitConfig() { return lsGet("starflow-split", null); }
 $("split-save").addEventListener("click", () => {
-  const to = $("split-to").value.trim().toLowerCase();
+  const to = normUser($("split-to").value);
   const pct = Number($("split-pct").value);
   if (!validUsername(to) || isSelf(to))
     return out("split-out", "Enter your collaborator's valid username (not your own).", false);
@@ -1801,10 +1898,12 @@ $("split-save").addEventListener("click", () => {
 async function runSplitPayout() {
   const cfg = splitConfig();
   if (!cfg) throw new Error("Save a split first (collaborator + share).");
+  if (!validUsername(cfg.to) || isSelf(cfg.to) || !(cfg.pct > 0 && cfg.pct < 100))
+    throw new Error("Saved split is damaged — save it again.");
   if (!store.me) throw new Error("Create your account first.");
   const dest = await resolveUsername(cfg.to);
   if (!dest) throw new Error(`@${cfg.to} is not registered yet.`);
-  const processed = new Set(lsGet("starflow-split-processed", []));
+  const processed = new Set(lsArray("starflow-split-processed"));
   const page = await horizon.payments().forAccount(store.me.publicKey)
     .order("desc").limit(50).call();
   const ops = [], shares = [];
@@ -1822,7 +1921,9 @@ async function runSplitPayout() {
       } catch { /* memo unknown: fall through and split */ }
     }
     const amt = Number(r.amount || r.destination_amount);
-    const code = r.asset_code || r.destination_asset_code || "XLM";
+    const code = knownAssetCode(r.asset_code || r.destination_asset_code,
+      r.asset_issuer || r.destination_asset_issuer);
+    if (!code) { processed.add(r.id); continue; }
     const share = Math.floor(amt * cfg.pct * 1e5) / 1e7;
     if (share < 0.01) { processed.add(r.id); continue; }
     const asset = ASSETS[code] || StellarSdk.Asset.native();
@@ -1833,16 +1934,18 @@ async function runSplitPayout() {
     processed.add(r.id);
   }
   if (!ops.length) {
-    lsSet("starflow-split-processed", [...processed].slice(-500));
+    lsSet("starflow-split-processed", [...processed].slice(-200));
     return { hash: null, shares: [] };
   }
   // Mark processed only after the payout lands, or a failed submit
   // would silently swallow those tips forever.
   const res = await buildAndSubmit(ops, myKeypair(), "Starflow split");
-  lsSet("starflow-split-processed", [...processed].slice(-500));
+  lsSet("starflow-split-processed", [...processed].slice(-200));
   return { hash: res.hash, shares };
 }
 $("split-run").addEventListener("click", async (ev) => {
+  if (splitBusy) return out("split-out", "A split check is already running…", false);
+  splitBusy = true;
   ev.target.disabled = true;
   try {
     const { hash, shares } = await runSplitPayout();
@@ -1854,7 +1957,7 @@ $("split-run").addEventListener("click", async (ev) => {
         `<a href="${explorerTx(hash)}" target="_blank">View transaction</a>`
       : "No new incoming tips to split since the last payout.");
     await refreshBalance();
-  } catch (e) { out("split-out", errText(e), false); } finally { ev.target.disabled = false; }
+  } catch (e) { outErr("split-out", e); } finally { ev.target.disabled = false; splitBusy = false; }
 });
 $("split-schedule").addEventListener("click", () => {
   if (!splitConfig()) return out("split-out", "Save a split first, then schedule it.", false);
@@ -1895,8 +1998,7 @@ async function autoSplitCheck(announce = false, attempt = 0) {
           "). Fix the cause, then run it manually.", false);
       }
     }
-  }
-  splitBusy = false;
+  } finally { splitBusy = false; }
 }
 // (split checks ride the unified scheduler below)
 async function runDueSplit() {
@@ -1925,14 +2027,16 @@ $("creator-analytics-load").addEventListener("click", async () => {
       tipCount++;
       supporters.add(r.from);
       const amt = Number(r.amount || r.destination_amount);
-      const code = r.asset_code || r.destination_asset_code || "XLM";
+      const code = knownAssetCode(r.asset_code || r.destination_asset_code,
+        r.asset_issuer || r.destination_asset_issuer);
+      if (!code) continue;
       if (code === "FLOW") flowIn += amt;
       else if (code === "USDC") usdcIn += amt;
       else xlmIn += amt;
     }
-    const myTiers = lsGet("starflow-tiers", [])
+    const myTiers = lsArray("starflow-tiers")
       .filter((t) => (t.creator || "").toLowerCase() === store.me.username.toLowerCase());
-    const subsOut = lsGet("starflow-subscriptions", []);
+    const subsOut = lsArray("starflow-subscriptions");
     $("creator-analytics").innerHTML = `
       <div class="stat-grid">
         <div class="stat"><div class="v">${tipCount}</div><div class="k">incoming payments (latest 50)</div></div>
@@ -1944,7 +2048,7 @@ $("creator-analytics-load").addEventListener("click", async () => {
         <div class="stat"><div class="v">${subsOut.length}</div><div class="k">subscriptions you pay</div></div>
       </div>
       <p class="sub">Read live from Horizon for @${esc(store.me.username)}; sponsor seeding is excluded.</p>`;
-  } catch (e) { out("tip-out", errText(e), false); }
+  } catch (e) { outErr("tip-out", e); }
 });
 
 // ---- Reputation + analytics: computed from on-chain data only ----
@@ -2021,13 +2125,13 @@ $("reputation-load").addEventListener("click", async () => {
   } catch (e) {
     $("reputation-body").innerHTML =
       `<div class="empty">Could not load reputation: ${esc(errText(e))}</div>`;
-    out("reputation-out", errText(e), false);
+    outErr("reputation-out", e);
   }
 });
 // Check anyone before you pay or escrow with them — no account needed,
 // the score is public on-chain data resolved through the registry.
 $("reputation-lookup").addEventListener("click", async () => {
-  const name = $("reputation-who").value.trim().replace(/^@/, "").toLowerCase();
+  const name = normUser($("reputation-who").value);
   if (!validUsername(name))
     return out("reputation-out", "Usernames are 3–20 letters, numbers or underscores.", false);
   skeleton("reputation-body", 4);
@@ -2043,7 +2147,7 @@ $("reputation-lookup").addEventListener("click", async () => {
   } catch (e) {
     $("reputation-body").innerHTML =
       `<div class="empty">Could not check @${esc(name)}: ${esc(errText(e))}</div>`;
-    out("reputation-out", errText(e), false);
+    outErr("reputation-out", e);
   }
 });
 
@@ -2066,9 +2170,9 @@ $("analytics-load").addEventListener("click", async () => {
     for (const r of opsPage.records) {
       if (r.type === "create_account" && r.account === store.me.publicKey) {
         inXlm += Number(r.starting_balance || 0);
-      } else if (r.type === "create_claimable_balance") {
+      } else if (r.type === "create_claimable_balance" && r.sponsor === store.me.publicKey) {
         add("out", r.asset === "native" ? "XLM" : r.asset.split(":")[0], Number(r.amount), r.created_at);
-      } else if (r.type === "claim_claimable_balance") {
+      } else if (r.type === "claim_claimable_balance" && r.claimant === store.me.publicKey) {
         add("in", r.asset && r.asset !== "native" ? r.asset.split(":")[0] : "XLM",
           Number(r.amount || 0), r.created_at);
       } else if (r.type === "payment") {
@@ -2131,7 +2235,7 @@ $("analytics-load").addEventListener("click", async () => {
   } catch (e) {
     $("analytics-body").innerHTML =
       `<div class="empty">Could not load analytics: ${esc(errText(e))}</div>`;
-    out("analytics-out", errText(e), false);
+    outErr("analytics-out", e);
   }
 });
 
@@ -2190,12 +2294,17 @@ $("history-load").addEventListener("click", async () => {
       } else if (r.type === "payment" || r.type.startsWith("path_payment")) {
         const incoming = r.to === store.me.publicKey;
         const other = incoming ? r.from : r.to;
-        const amt = Number(r.amount || r.destination_amount || 0);
+        const isPath = r.type.startsWith("path_payment");
+        const amt = isPath && !incoming
+          ? Number(r.source_amount || 0)
+          : Number(r.amount || r.destination_amount || 0);
         const label = r.type.startsWith("path_payment")
           ? (incoming ? "Tip received from" : "Tip sent to")
           : (incoming ? "Received from" : "Sent to");
         historyRows.push({ ...base, amount: incoming ? amt : -amt,
-          asset: r.asset_code || r.destination_asset_code || "XLM",
+          asset: isPath && !incoming
+            ? (r.source_asset_code || "XLM")
+            : (r.asset_code || r.destination_asset_code || "XLM"),
           label: `${label} ${await usernameOf(other)}` });
       } else if (r.type === "create_claimable_balance") {
         historyRows.push({ ...base, amount: -Number(r.amount || 0),
@@ -2214,7 +2323,7 @@ $("history-load").addEventListener("click", async () => {
     }
     renderHistory();
     out("history-out", "");
-  } catch (e) { out("history-out", errText(e), false); renderHistory(); }
+  } catch (e) { outErr("history-out", e); renderHistory(); }
 });
 
 // ---- Sign in on another device, like a person would ----
@@ -2223,10 +2332,10 @@ $("history-load").addEventListener("click", async () => {
 // address bar on arrival). The backup file is the offline twin. Both
 // beat copying a 56-character secret by hand; both are still bearer
 // credentials, so the copy says so plainly. Testnet demo honesty.
-function adoptSignedIn(me, note) {
+async function adoptSignedIn(me, note) {
   const accounts = store.accounts; accounts[me.username] = me;
-  store.accounts = accounts; store.me = me;
-  renderAccount(); renderAllLists(); refreshBalance(); loadProfile();
+  store.accounts = accounts;
+  await switchToAccount(me);
   toast(note);
 }
 $("receive-link").addEventListener("click", () => {
@@ -2285,7 +2394,9 @@ $("backup-file").addEventListener("change", async (ev) => {
   const file = ev.target.files[0];
   if (!file) return;
   try {
+    if (file.size > 256 * 1024) throw new Error("That file is too large to be a Starflow backup.");
     let data = JSON.parse(await file.text());
+    if (!data || typeof data !== "object") throw new Error("That file is not a Starflow backup.");
     if (data.encrypted) {
       const pass = prompt(`Passphrase for @${data.username}'s backup:`);
       if (!pass) throw new Error("Restore cancelled.");
@@ -2301,21 +2412,21 @@ $("backup-file").addEventListener("change", async (ev) => {
       throw new Error("That file is not a Starflow backup.");
     if (await resolveUsername(data.username) !== data.publicKey)
       throw new Error("That backup's username is not registered to its key on-chain.");
-    adoptSignedIn({ username: data.username, publicKey: data.publicKey,
+    await adoptSignedIn({ username: data.username, publicKey: data.publicKey,
       secret: data.secret }, `Signed in as @${data.username}`);
     out("onboard-out", `Welcome back, @${esc(data.username)}. ` +
       `Your contacts, schedules and tiers reload from on-chain.`);
-  } catch (e) { out("onboard-out", errText(e), false); }
+  } catch (e) { outErr("onboard-out", e); }
   ev.target.value = "";
 });
 
 function renderAttention() {
   const el = $("attention"); if (!el) return;
   const items = store.me ? attentionItems({
-    claims: lsGet("starflow-sent-claims", []),
-    recurring: lsGet("starflow-recurring", []),
-    payrollSchedules: lsGet("starflow-payroll-schedules", []),
-    subscriptions: lsGet("starflow-subscriptions", []),
+    claims: lsArray("starflow-sent-claims"),
+    recurring: lsArray("starflow-recurring"),
+    payrollSchedules: lsArray("starflow-payroll-schedules"),
+    subscriptions: lsArray("starflow-subscriptions"),
   }) : [];
   el.innerHTML = items.length ? `<div class="attention"><h3>Needs attention</h3>
     ${items.map((i) => `<button type="button" class="attention-item" data-attention="${i.panel}">
@@ -2348,6 +2459,7 @@ function handleLandingHash() {
   const claim = hash.match(/claim=([A-Z2-7]+)&for=([a-z0-9_]+)/);
   if (claim) {
     claimSecret = claim[1];
+    history.replaceState(null, "", location.pathname + location.search);
     $("claim-username").value = claim[2];
     showPanel("home"); $("claim-panel").style.display = "flex";
     $("claim-panel").scrollIntoView({ behavior: "smooth" });
@@ -2362,7 +2474,7 @@ function handleLandingHash() {
         if (!validUsername(name) ||
             await resolveUsername(name) !== kp.publicKey())
           throw new Error("mismatch");
-        adoptSignedIn({ username: name,
+        await adoptSignedIn({ username: name,
           publicKey: kp.publicKey(), secret: signin[1] },
           `Signed in as @${name}`);
       } catch { out("onboard-out", "That sign-in link is damaged or does not match the on-chain username.", false); }
@@ -2370,8 +2482,9 @@ function handleLandingHash() {
   }
   const req = new URLSearchParams(hash);
   if (req.get("request")) {
-    pendingRequest = { to: req.get("request").toLowerCase(),
-      amount: req.get("amount") || "", note: req.get("note") || "" };
+    pendingRequest = { to: normUser(req.get("request")),
+      amount: validAmount(req.get("amount")) ? req.get("amount") : "",
+      note: (req.get("note") || "").slice(0, 80) };
     const open = !pendingRequest.amount;
     $("request-open-amount").style.display = open ? "" : "none";
     $("request-open-label").style.display = open ? "" : "none";
@@ -2388,9 +2501,9 @@ function handleLandingHash() {
   }
   if (req.get("subscribe")) {
     showPanel("creator");
-    $("sub-to").value = req.get("subscribe").toLowerCase();
-    $("sub-tier").value = req.get("tier") || "Supporter";
-    if (req.get("price")) $("sub-price").value = req.get("price");
+    $("sub-to").value = normUser(req.get("subscribe"));
+    $("sub-tier").value = (req.get("tier") || "Supporter").slice(0, 40);
+    if (validAmount(req.get("price"))) $("sub-price").value = req.get("price");
     $("panel-creator").scrollIntoView({ behavior: "smooth" });
   }
 }
@@ -2412,9 +2525,9 @@ function renderSettingsScheduler(msg) {
   if (!head || !next) return;
   if (msg) head.textContent = "Scheduler: " + msg;
   const jobs = [
-    ...lsGet("starflow-recurring", []).map((r) => ["Recurring payment", r.nextDue]),
-    ...lsGet("starflow-payroll-schedules", []).map((r) => ["Payroll schedule", r.nextDue]),
-    ...lsGet("starflow-subscriptions", []).map((r) => ["Subscription", r.nextDue]),
+    ...lsArray("starflow-recurring").map((r) => ["Recurring payment", r.nextDue]),
+    ...lsArray("starflow-payroll-schedules").map((r) => ["Payroll schedule", r.nextDue]),
+    ...lsArray("starflow-subscriptions").map((r) => ["Subscription", r.nextDue]),
   ].filter(([, t]) => t).sort((a, b) => a[1] - b[1]);
   next.textContent = !store.me
     ? "Sign in to see scheduled payments. They run while Starflow is open."
@@ -2439,8 +2552,7 @@ async function schedulerTick(reason = "tick") {
     schedStatus(`retrying in ${wait}s (${errText(e)})`);
     clearTimeout(schedTimer);
     schedTimer = setTimeout(() => schedulerTick("retry"), wait * 1000);
-  }
-  schedBusy = false;
+  } finally { schedBusy = false; }
 }
 setInterval(() => schedulerTick("interval"), 15000);
 document.addEventListener("visibilitychange", () => {
@@ -2455,11 +2567,12 @@ $("passkey-create")?.addEventListener("click", async () => {
   try {
     await createPasskeyVault(store.me);
     toast("Passkey vault created — unlock with your device next time");
-    out("onboard-out", "Your key is now also stored as passkey-encrypted " +
-      "ciphertext on this device. Sign out and use “Unlock with passkey”.");
+    out("onboard-out", "A passkey-encrypted copy of your key is stored on " +
+      "this device. The signed-in copy stays for one-tap switching — " +
+      "sign out and use “Unlock with passkey” to test it.");
     showOnboardMessage();
     refreshPasskeyButton();
-  } catch (e) { out("onboard-out", errText(e), false);
+  } catch (e) { outErr("onboard-out", e);
     showOnboardMessage(); }
 });
 function refreshPasskeyButton() {
@@ -2471,10 +2584,10 @@ $("passkey-unlock")?.addEventListener("click", async () => {
     const me = await unlockPasskeyVault();
     const kp = StellarSdk.Keypair.fromSecret(me.secret);
     if (kp.publicKey() !== me.publicKey) throw new Error("Vault is damaged.");
-    adoptSignedIn(me, `Welcome back, @${me.username} — unlocked with passkey`);
+    await adoptSignedIn(me, `Welcome back, @${me.username} — unlocked with passkey`);
     out("onboard-out", `Welcome back, @${esc(me.username)}. ` +
       "Unlocked with your passkey; settings reload from on-chain.");
-  } catch (e) { out("onboard-out", errText(e), false); }
+  } catch (e) { outErr("onboard-out", e); }
 });
 refreshPasskeyButton();
 // Service worker: offline shell + periodic-sync scheduler wake-ups.
@@ -2501,6 +2614,7 @@ window.addEventListener("focus", () => schedulerTick("focus"));
   // of the shell, and the scheduler starts right after.
   await Promise.allSettled([refreshBalance(),
     store.me ? loadProfile() : Promise.resolve()]);
+  settingsReady = true;
   if (store.me) schedulerTick("load");
   else schedStatus("sign in to arm schedules");
 })();
