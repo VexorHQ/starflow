@@ -218,3 +218,7 @@ Secrets stay in `.env.local` (git-ignored, mode 600).
   card entrances; 21st.dev: Ctrl/Cmd+K module palette; skill.lounchpad:
   reference-first design process instead of designing from zero.
   All motion respects `prefers-reduced-motion`.
+
+## Round 9
+
+Home / Pay / Payroll / Escrow / Creator / Reputation / Analytics / History / Settings pages — the balance card lives only on Home, no duplicate module navigation under it. Light / dark / system themes (persisted, follows `prefers-color-scheme`), Settings for profile, security, scheduler, assets and contracts, a 60-second guided judge tour, skip link, and unit tests (`npm run test:unit`). Pages creamy CSS verified live.

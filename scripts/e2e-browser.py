@@ -75,6 +75,7 @@ with sync_playwright() as pw:
     wait_text(page, "#balance", "100")
     step("balance seeded", page.text_content("#balance"))
 
+    page.click("nav.tabs button[data-panel='pay']")
     # 2. Pay unknown username -> claim link (+ QR + copy button).
     page.fill("#pay-to", bob)
     page.fill("#pay-amount", "25")
@@ -294,6 +295,7 @@ with sync_playwright() as pw:
     page.evaluate("() => window.starflowSyncIdle()")
     # Sign in like a person: "Add another device" link, opened in a
     # fresh browser context. No secret copied by hand.
+    page.click("nav.tabs button[data-panel='home']")
     page.click("#add-device")
     wait_text(page, "#onboard-out", "Open this on your other device")
     signin_link = page.evaluate(

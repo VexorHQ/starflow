@@ -117,3 +117,50 @@ document.querySelectorAll("nav.tabs button").forEach((b) => {
       document.startViewTransition(() => {});
   });
 });
+
+// Round 9: 60-second judge tour — walks every module, highlights live UI.
+const TOUR=[
+ ["pay","Pay a username, not an address","Send to @maya. If she has no account, she claims a link and is born with 0 XLM — sponsored reserves + fee-bump pay her way in. Links can expire and be reclaimed."],
+ ["payroll","Borderless payroll, one transaction","Pay a whole team in XLM, FLOW or real testnet USDC. People without accounts get claimable balances; schedules and payslips live on-chain."],
+ ["escrow","Milestone escrow in Soroban","Funds sit in the contract, release per milestone, freeze on dispute, and an arbiter decides. Not Starflow's custody — the contract's."],
+ ["creator","Creators get paid automatically","Tips path-pay into USDC, subscriptions recur, and split payouts divide incoming money without anyone clicking."],
+ ["reputation","Reputation anyone can recompute","Score is derived from Horizon history + escrow contracts. No Starflow database to trust — verify it yourself."],
+ ["analytics","Every module, one balance","Volume per module, in and out, from the same username account. Settings sync from the on-chain profile contract."]];
+document.getElementById("start-tour")?.addEventListener("click",()=>{
+ document.querySelector(".tour-card")?.remove(); let i=0;
+ const card=document.createElement("section"); card.className="tour-card";
+ card.setAttribute("role","dialog"); card.setAttribute("aria-label","Starflow guided tour");
+ document.body.append(card);
+ const render=()=>{const [panel,title,body]=TOUR[i];
+  document.querySelector(`nav.tabs button[data-panel="${panel}"]`)?.click();
+  document.querySelectorAll(".tour-glow").forEach(e=>e.classList.remove("tour-glow"));
+  document.querySelector(`nav.tabs button[data-panel="${panel}"]`)?.classList.add("tour-glow");
+  card.innerHTML=`<h2>${title}</h2><p>${body}</p><div class="tour-row"><span class="tour-dots">${TOUR.map((_,j)=>`<i class="${j===i?"on":""}"></i>`).join("")}</span><span><button class="chip-btn" data-t="end">End</button> <button class="btn" data-t="next">${i===TOUR.length-1?"Finish":"Next"} →</button></span></div>`;
+  card.querySelector('[data-t="next"]').onclick=()=>{i++; i<TOUR.length?render():end();};
+  card.querySelector('[data-t="end"]').onclick=end;
+  card.querySelector('[data-t="next"]').focus();};
+ const end=()=>{card.remove();document.querySelectorAll(".tour-glow").forEach(e=>e.classList.remove("tour-glow"));};
+ render();
+});
+
+// Round 9: theme light/dark/system, persisted; settings mirrors.
+const themePref=()=>localStorage.getItem("starflow-theme")||"system";
+const applyTheme=()=>{const p=themePref();
+ const dark=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
+ document.documentElement.dataset.theme=dark?"dark":"light";
+ document.querySelectorAll("[data-theme-set]").forEach(b=>
+  b.setAttribute("aria-pressed",String(b.dataset.themeSet===p)));};
+document.querySelectorAll("[data-theme-set]").forEach(b=>b.addEventListener("click",()=>{
+ localStorage.setItem("starflow-theme",b.dataset.themeSet);applyTheme();}));
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applyTheme);
+applyTheme();
+document.querySelectorAll("[data-mirror]").forEach(b=>b.addEventListener("click",()=>{
+ const t=document.getElementById(b.dataset.mirror);
+ if(t&&t.offsetParent!==null||t) t?.click();}));
+const syncSettings=()=>{const w=document.getElementById("who")?.textContent;
+ const sw=document.getElementById("settings-who"); if(sw&&w) sw.textContent=w;
+ const sc=document.getElementById("scheduler-status")?.textContent;
+ const ss=document.getElementById("settings-scheduler");
+ if(ss&&sc&&!ss.dataset.done){ss.textContent=sc+" — "+ss.textContent;ss.dataset.done=1;}};
+document.querySelector('nav.tabs button[data-panel="settings"]')
+ ?.addEventListener("click",syncSettings);

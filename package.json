@@ -12,8 +12,9 @@
     "setup:asset": "node scripts/setup-asset.mjs",
     "smoke": "node scripts/smoke-round2.mjs",
     "test": "for c in escrow escrow-v2 registry profile; do cargo test --manifest-path contracts/$c/Cargo.toml || exit 1; done",
-    "check": "for f in scripts/*.mjs api/*.js frontend/js/*.js; do node --check \"$f\" || exit 1; done"
+    "check": "for f in scripts/*.mjs api/*.js frontend/js/*.js; do node --check \"$f\" || exit 1; done",
+    "test:unit": "node scripts/test-util.mjs && node scripts/test-backup.mjs"
   },
   "type": "module",
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

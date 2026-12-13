@@ -1772,7 +1772,7 @@ function handleLandingHash() {
   if (claim) {
     claimSecret = claim[1];
     $("claim-username").value = claim[2];
-    $("claim-panel").style.display = "flex";
+    showPanel("home"); $("claim-panel").style.display = "flex";
     $("claim-panel").scrollIntoView({ behavior: "smooth" });
   }
   const signin = hash.match(/signin=([A-Z2-7]+)&user=([a-z0-9_]+)/i);
@@ -1794,7 +1794,7 @@ function handleLandingHash() {
       (pendingRequest.note ? ` for “${esc(pendingRequest.note)}”` : "") + ".";
     $("request-pay-btn").textContent =
       `Pay ${fmt(pendingRequest.amount)} XLM to @${pendingRequest.to}`;
-    $("request-panel").style.display = "flex";
+    showPanel("home"); $("request-panel").style.display = "flex";
     $("request-panel").scrollIntoView({ behavior: "smooth" });
   }
   if (req.get("subscribe")) {

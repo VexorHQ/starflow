@@ -12,31 +12,37 @@
 <meta property="og:description" content="Payroll, escrow, creator tips and claim links in one username dashboard on Stellar. Testnet demo, real transactions.">
 <meta property="og:type" content="website">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0a1120">
+<meta name="theme-color" content="#f7f1e5">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to dashboard</a>
 <div class="shell">
 <aside class="sidebar"><div class="side-inner">
   <p class="brand"><span class="star">✦</span> Starflow</p>
   <p class="brand-sub">Money that moves to people, not addresses.</p>
   <nav class="tabs" role="tablist" aria-label="Starflow modules">
-    <button role="tab" aria-selected="true" data-panel="pay"><span class="ico">➤</span>Pay</button>
+    <button role="tab" aria-selected="true" data-panel="home"><span class="ico">⌂</span>Home</button>
+    <button role="tab" aria-selected="false" data-panel="pay"><span class="ico">➤</span>Pay</button>
     <button role="tab" aria-selected="false" data-panel="payroll"><span class="ico">☰</span>Payroll</button>
     <button role="tab" aria-selected="false" data-panel="escrow"><span class="ico">⚖</span>Escrow</button>
     <button role="tab" aria-selected="false" data-panel="creator"><span class="ico">★</span>Creator</button>
     <button role="tab" aria-selected="false" data-panel="reputation"><span class="ico">✦</span>Reputation</button>
     <button role="tab" aria-selected="false" data-panel="analytics"><span class="ico">▥</span>Analytics</button>
     <button role="tab" aria-selected="false" data-panel="history"><span class="ico">↺</span>History</button>
+    <button role="tab" aria-selected="false" data-panel="settings"><span class="ico">⚙</span>Settings</button>
   </nav>
   <div class="side-foot">
     <span class="net">Stellar testnet · demo funds only</span>
     <div>Usernames and settings live in on-chain Soroban contracts. Escrow funds sit in the Soroban contract, not with Starflow.</div>
+    <div class="theme-row" role="group" aria-label="Theme"><button type="button" data-theme-set="light">☀ Light</button><button type="button" data-theme-set="dark">☾ Dark</button><button type="button" data-theme-set="system">◐ System</button></div>
+    <button class="chip-btn tour-btn" id="start-tour" type="button">✦ 60-second judge tour</button>
     <div id="scheduler-status" role="status" style="margin-top:10px">Scheduler: starting…</div>
   </div>
 </div></aside>
 
-<main>
+<main id="main" tabindex="-1">
+  <section class="panel active" id="panel-home">
   <div class="page-head">
     <h1>Send money to a username</h1>
     <p class="tagline">The person on the other end needs no wallet, no crypto, and no gas — just a link.</p>
@@ -64,13 +70,6 @@
     </div>
   </div>
 
-  <div class="quick" id="quick-actions" aria-label="Quick actions">
-    <button type="button" data-goto="pay">➤ Pay someone</button>
-    <button type="button" data-goto="payroll">☰ Run payroll</button>
-    <button type="button" data-goto="escrow">⚖ Lock escrow</button>
-    <button type="button" data-goto="creator">★ Tip a creator</button>
-    <button type="button" data-goto="history">↺ History</button>
-  </div>
 
   <div class="account" id="onboard" style="margin-top:14px">
     <div style="flex:1;min-width:240px" id="onboard-form">
@@ -128,7 +127,9 @@
     <div class="out" id="request-pay-out" style="flex-basis:100%"></div>
   </div>
 
-  <section class="panel active" id="panel-pay">
+  </section>
+
+  <section class="panel" id="panel-pay">
     <h2>Pay anyone by username</h2>
     <p class="lede">If they already have a Starflow username, the money lands in their account.
       If not, Starflow locks it in a claimable balance and gives you a link (with a QR code) —
@@ -372,6 +373,34 @@ lucia, 25</textarea>
     <button class="btn secondary" id="history-load" style="margin-top:0">Refresh history</button>
     <ul class="history" id="history-list" style="margin-top:14px"></ul>
     <div class="out" id="history-out"></div>
+  </section>
+
+
+  <section class="panel" id="panel-settings">
+    <h2>Settings</h2>
+    <p class="lede">Your account, security, appearance and network — in one place.</p>
+    <div class="grid">
+      <div class="card"><h3>Profile</h3><p class="sub" id="settings-who">No account yet.</p>
+        <p class="sub">Username and settings are stored in the on-chain Soroban profile contract, so they follow you across browsers.</p></div>
+      <div class="card"><h3>Appearance</h3><p class="sub">Creamy light, warm dark, or follow your system.</p>
+        <div class="theme-row" role="group" aria-label="Theme">
+          <button type="button" data-theme-set="light">☀ Light</button>
+          <button type="button" data-theme-set="dark">☾ Dark</button>
+          <button type="button" data-theme-set="system">◐ System</button></div></div>
+      <div class="card"><h3>Security</h3><p class="sub">Encrypted passphrase backup, passkey vault, and adding another device.</p>
+        <div class="acct-actions" style="display:flex">
+          <button class="chip-btn" type="button" data-mirror="backup-download">Download backup</button>
+          <button class="chip-btn" type="button" data-mirror="passkey-create">Protect with passkey</button>
+          <button class="chip-btn" type="button" data-mirror="add-device">Add another device</button>
+          <button class="chip-btn" type="button" data-mirror="switch-account">Switch account</button>
+          <button class="chip-btn" type="button" data-mirror="sign-out">Sign out</button></div></div>
+      <div class="card"><h3>Scheduler</h3><p class="sub" id="settings-scheduler">Recurring payments, payroll schedules, subscriptions and split payouts run while Starflow is open; settings and processed IDs live on-chain so two tabs never double-pay.</p></div>
+      <div class="card"><h3>Assets &amp; trustlines</h3><p class="sub">Sponsored onboarding opens FLOW and USDC trustlines for you. Tips and payroll can arrive in XLM, FLOW or real testnet USDC via path payment.</p></div>
+      <div class="card"><h3>Network &amp; contracts</h3><p class="sub">Stellar testnet, demo funds only. Four Soroban contracts: registry, profile, escrow, milestone escrow.</p>
+        <p><a href="https://stellar.expert/explorer/testnet/contract/CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF" target="_blank" rel="noopener">Registry</a> ·
+        <a href="https://stellar.expert/explorer/testnet/contract/CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU" target="_blank" rel="noopener">Escrow v2</a> ·
+        <a href="https://github.com/VexorHQ/starflow" target="_blank" rel="noopener">Source</a></p></div>
+    </div>
   </section>
 
   <footer>
