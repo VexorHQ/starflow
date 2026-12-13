@@ -256,6 +256,8 @@ with sync_playwright() as pw:
     step("tier listed for creator", "Supporter")
     page.click("#creator-analytics-load")
     txt = wait_text(page, "#creator-analytics", "distinct supporters")
+    assert re.search(r"1\s*tiers offered", txt), f"tiers offered bug: {txt}"
+    step("creator analytics tiers offered = 1", "round-4 bug fixed")
     step("creator analytics", re.sub(r"\s+", " ", txt.strip())[:180])
 
     # 16. Reputation + analytics dashboards.
@@ -286,16 +288,22 @@ with sync_playwright() as pw:
     #     sync chain, then sign in as Alice in a FRESH browser context
     #     (only her key copied, no settings) and watch them reload.
     page.evaluate("() => window.starflowSyncIdle()")
-    me_json = page.evaluate("() => localStorage.getItem('starflow-me')")
+    # Sign in like a person: "Add another device" link, opened in a
+    # fresh browser context. No secret copied by hand.
+    page.click("#add-device")
+    wait_text(page, "#onboard-out", "Open this on your other device")
+    signin_link = page.evaluate(
+        "() => document.querySelector('#onboard-out .claimlink').textContent")
+    assert "#signin=" in signin_link, signin_link
+    step("add-device sign-in link created", signin_link.split("#")[0])
     ctx5 = browser.new_context(viewport={"width": 1280, "height": 900})
     fresh = ctx5.new_page()
-    fresh.goto(BASE, wait_until="networkidle")
-    fresh.evaluate(
-        """(me) => { localStorage.setItem('starflow-me', me);
-                     const a = JSON.parse(me);
-                     localStorage.setItem('starflow-accounts',
-                       JSON.stringify({[a.username]: a})); }""", me_json)
-    fresh.reload(wait_until="networkidle")
+    fresh.goto(signin_link, wait_until="networkidle")
+    wait_text(fresh, "#who", alice, timeout=60_000)
+    assert "#signin=" not in fresh.url, fresh.url
+    step("fresh browser signed in via link, fragment wiped", alice)
+    wait_text(fresh, "#scheduler-status", "Scheduler:", timeout=60_000)
+    step("scheduler status visible", fresh.text_content("#scheduler-status"))
     wait_text(fresh, "#contact-list", bob, timeout=60_000)
     step("profile contacts reloaded on-chain in fresh browser", bob)
     fresh.click("nav.tabs button[data-panel='creator']")

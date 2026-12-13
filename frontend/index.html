@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22 fill=%22%23e8a33d%22>✦</text></svg>">
+<link rel="preconnect" href="https://horizon-testnet.stellar.org">
+<link rel="preconnect" href="https://soroban-testnet.stellar.org">
 <title>Starflow — money that moves to people, not addresses</title>
 <style>
   :root{
@@ -228,6 +230,11 @@
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{animation:none!important;transition:none!important}
   }
+  /* round 5 visual fixes: empty states span the card grid (no narrow
+     orphan box), toast never blocks clicks underneath it */
+  .cards>.empty{grid-column:1/-1}
+  .toast{pointer-events:none}
+  section.panel{scroll-margin-top:18px}
 </style>
 </head>
 <body>
@@ -247,6 +254,7 @@
   <div class="side-foot">
     <span class="net">Stellar testnet · demo funds only</span>
     <div>Usernames and settings live in on-chain Soroban contracts. Escrow funds sit in the Soroban contract, not with Starflow.</div>
+    <div id="scheduler-status" role="status" style="margin-top:10px">Scheduler: starting…</div>
   </div>
 </div></aside>
 
@@ -263,6 +271,8 @@
         <div class="who" id="who">No account yet — pick a username to begin.</div>
         <div class="addr" id="addr"></div>
         <div class="acct-actions" id="acct-actions" style="display:none">
+          <button class="chip-btn" id="add-device" type="button">Add another device</button>
+          <button class="chip-btn" id="backup-download" type="button">Download backup</button>
           <button class="chip-btn" id="switch-account" type="button">Switch account</button>
           <button class="chip-btn" id="sign-out" type="button">Sign out</button>
         </div>
@@ -290,6 +300,12 @@
       <div id="saved-accounts"></div>
     </div>
     <button class="btn" id="create-account">Create my account</button>
+    <div style="flex-basis:100%">
+      <label for="backup-file">Already have Starflow? Sign in with your backup file</label>
+      <input id="backup-file" type="file" accept="application/json,.json">
+      <p class="sub" style="margin-top:6px">Or open the “Add another device” link from your
+        signed-in browser — no secret key to copy by hand either way.</p>
+    </div>
     <div class="out" id="onboard-out" style="flex-basis:100%"></div>
   </div>
 
@@ -559,7 +575,6 @@ lucia, 25</textarea>
 </div>
 
 <script src="vendor/stellar-sdk.min.js"></script>
-<script src="vendor/qrcode.js"></script>
 <script type="module">
 const StellarSdk = window.StellarSdk;
 
@@ -643,18 +658,47 @@ const lsSet = (k, v) => {
   localStorage.setItem(k, JSON.stringify(v));
   queueProfileSync(k);
 };
+// Merge, never blindly overwrite: a tier/contact/schedule created seconds
+// ago may not have finished its debounced on-chain sync yet, and loading
+// the older chain value over it made fresh tiers vanish (the round-4
+// "tiers offered: 0" bug). Arrays union by id (or value); the merged
+// result is pushed back on-chain so both copies converge.
+function mergeSetting(localRaw, chainRaw) {
+  let local, chain;
+  try { local = JSON.parse(localRaw ?? "null"); } catch { local = null; }
+  try { chain = JSON.parse(chainRaw ?? "null"); } catch { chain = null; }
+  if (Array.isArray(local) && Array.isArray(chain)) {
+    const key = (x) => (x && typeof x === "object")
+      ? (x.id ?? JSON.stringify(x)) : String(x);
+    const seen = new Map(chain.map((x) => [key(x), x]));
+    for (const x of local) seen.set(key(x), x); // local copy is newest
+    return JSON.stringify([...seen.values()]);
+  }
+  return localRaw && localRaw !== "null" && chainRaw == null ? localRaw
+    : (chainRaw ?? localRaw);
+}
 async function loadProfile() {
   if (!CONFIG.profileContract || !store.me) return 0;
+  // All nine keys in parallel: nine sequential RPC round-trips through
+  // the proxy was the slowest part of sign-in.
+  const entries = await Promise.all(Object.entries(SYNC_KEYS).map(
+    async ([localKey, chainKey]) => {
+      try {
+        const sim = await simulateCall(CONFIG.profileContract, "get", [
+          StellarSdk.nativeToScVal(store.me.publicKey, { type: "address" }),
+          StellarSdk.nativeToScVal(chainKey, { type: "symbol" }),
+        ]);
+        return [localKey, StellarSdk.scValToNative(sim.result.retval)];
+      } catch { return [localKey, null]; }
+    }));
   let loaded = 0;
-  for (const [localKey, chainKey] of Object.entries(SYNC_KEYS)) {
-    try {
-      const sim = await simulateCall(CONFIG.profileContract, "get", [
-        StellarSdk.nativeToScVal(store.me.publicKey, { type: "address" }),
-        StellarSdk.nativeToScVal(chainKey, { type: "symbol" }),
-      ]);
-      const value = StellarSdk.scValToNative(sim.result.retval);
-      if (value != null) { localStorage.setItem(localKey, value); loaded++; }
-    } catch { /* key never stored on-chain yet */ }
+  for (const [localKey, chainValue] of entries) {
+    if (chainValue == null) continue;
+    const merged = mergeSetting(localStorage.getItem(localKey), chainValue);
+    if (merged !== localStorage.getItem(localKey)) {
+      localStorage.setItem(localKey, merged); loaded++;
+    }
+    if (merged !== chainValue) queueProfileSync(localKey);
   }
   if (loaded) renderAllLists();
   return loaded;
@@ -694,11 +738,23 @@ function myKeypair() {
 
 // QR code rendered locally (vendored qrcode-generator, MIT) — no CDN,
 // the link never leaves the browser.
+let qrLoading = null;
+function loadQrLib() {
+  // 57 KB of QR code only loads when a link is actually shown.
+  qrLoading ??= new Promise((res, rej) => {
+    const el = document.createElement("script");
+    el.src = "vendor/qrcode.js"; el.onload = res; el.onerror = rej;
+    document.head.appendChild(el);
+  });
+  return qrLoading;
+}
 function qrFigure(link, caption) {
   const id = "qr-" + Math.random().toString(36).slice(2, 9);
-  queueMicrotask(() => {
+  queueMicrotask(async () => {
     const host = document.getElementById(id);
-    if (!host || !window.qrcode) return;
+    if (!host) return;
+    try { await loadQrLib(); } catch { host.textContent = "QR unavailable"; return; }
+    if (!window.qrcode) return;
     try {
       const qr = window.qrcode(0, "M");
       qr.addData(link);
@@ -1693,7 +1749,7 @@ $("tip-send").addEventListener("click", async (ev) => {
 
 function renderTiers() {
   const tiers = lsGet("starflow-tiers", [])
-    .filter((t) => !store.me || t.creator === store.me.username);
+    .filter((t) => !store.me || (t.creator || "").toLowerCase() === store.me.username.toLowerCase());
   $("tier-list").innerHTML = tiers.length
     ? tiers.map((t) => {
         const link = `${location.origin}${location.pathname}` +
@@ -1890,7 +1946,7 @@ async function autoSplitCheck(announce = false) {
   }
   splitBusy = false;
 }
-setInterval(() => autoSplitCheck(false), 30000);
+// (split checks ride the unified scheduler below)
 async function runDueSplit() {
   const sched = lsGet("starflow-split-schedule", null);
   if (!sched || sched.nextDue > Date.now() || !splitConfig()) return;
@@ -1920,7 +1976,7 @@ $("creator-analytics-load").addEventListener("click", async () => {
       if (code === "FLOW") flowIn += amt; else xlmIn += amt;
     }
     const myTiers = lsGet("starflow-tiers", [])
-      .filter((t) => t.creator === store.me.username);
+      .filter((t) => (t.creator || "").toLowerCase() === store.me.username.toLowerCase());
     const subsOut = lsGet("starflow-subscriptions", []);
     $("creator-analytics").innerHTML = `
       <div class="stat-grid">
@@ -2129,6 +2185,10 @@ $("history-load").addEventListener("click", async () => {
   if (!store.me) return out("history-out", "Create your account first.", false);
   try {
     const page = await horizon.payments().forAccount(store.me.publicKey).order("desc").limit(15).call();
+    // Resolve every counterparty name in parallel first; the render
+    // loop below then hits only the cache.
+    await Promise.all([...new Set(page.records.flatMap((r) =>
+      [r.from, r.to, r.funder].filter(Boolean)))].map((a) => usernameOf(a)));
     const rows = [];
     for (const r of page.records) {
       const when = r.created_at ? `<div class="hist-date">${fmtDate(r.created_at)}</div>` : "";
@@ -2165,6 +2225,56 @@ $("history-load").addEventListener("click", async () => {
   } catch (e) { out("history-out", errText(e), false); }
 });
 
+// ---- Sign in on another device, like a person would ----
+// "Add another device" makes a one-tap link + QR (the secret rides in
+// the fragment, which never reaches a server, and is wiped from the
+// address bar on arrival). The backup file is the offline twin. Both
+// beat copying a 56-character secret by hand; both are still bearer
+// credentials, so the copy says so plainly. Testnet demo honesty.
+function adoptSignedIn(me, note) {
+  const accounts = store.accounts; accounts[me.username] = me;
+  store.accounts = accounts; store.me = me;
+  renderAccount(); renderAllLists(); refreshBalance(); loadProfile();
+  toast(note);
+}
+$("add-device").addEventListener("click", () => {
+  if (!store.me) return;
+  const link = `${location.origin}${location.pathname}` +
+    `#signin=${store.me.secret}&user=${encodeURIComponent(store.me.username)}`;
+  out("onboard-out",
+    `Open this on your other device to sign in as @${esc(store.me.username)}. ` +
+    `Treat it like a password — anyone holding the link holds the account.` +
+    linkBox(link, "Scan to sign in"));
+  $("onboard").classList.remove("hidden");
+  $("onboard-out").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+$("backup-download").addEventListener("click", () => {
+  if (!store.me) return;
+  const blob = new Blob([JSON.stringify(
+    { app: "starflow", network: "testnet", ...store.me }, null, 2)],
+    { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `starflow-backup-${store.me.username}.json`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast("Backup downloaded — keep it like a password");
+});
+$("backup-file").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const kp = StellarSdk.Keypair.fromSecret(data.secret);
+    if (!data.username || kp.publicKey() !== data.publicKey)
+      throw new Error("That file is not a Starflow backup.");
+    adoptSignedIn({ username: data.username, publicKey: data.publicKey,
+      secret: data.secret }, `Signed in as @${data.username}`);
+    out("onboard-out", `Welcome back, @${esc(data.username)}. ` +
+      `Your contacts, schedules and tiers reload from on-chain.`);
+  } catch (e) { out("onboard-out", errText(e), false); }
+  ev.target.value = "";
+});
+
 function renderAllLists() {
   renderContacts();
   renderRecurring();
@@ -2187,6 +2297,16 @@ function handleLandingHash() {
     $("claim-panel").style.display = "flex";
     $("claim-panel").scrollIntoView({ behavior: "smooth" });
   }
+  const signin = hash.match(/signin=([A-Z2-7]+)&user=([a-z0-9_]+)/i);
+  if (signin) {
+    history.replaceState(null, "", location.pathname + location.search);
+    try {
+      const kp = StellarSdk.Keypair.fromSecret(signin[1]);
+      adoptSignedIn({ username: signin[2].toLowerCase(),
+        publicKey: kp.publicKey(), secret: signin[1] },
+        `Signed in as @${signin[2].toLowerCase()}`);
+    } catch { out("onboard-out", "That sign-in link is damaged.", false); }
+  }
   const req = new URLSearchParams(hash);
   if (req.get("request") && req.get("amount")) {
     pendingRequest = { to: req.get("request").toLowerCase(),
@@ -2208,21 +2328,54 @@ function handleLandingHash() {
   }
 }
 window.addEventListener("hashchange", handleLandingHash);
-(async () => {
-  renderAllLists();
-  moveNavIndicator();
-  await refreshBalance();
-  handleLandingHash();
-  if (store.me) await loadProfile();
-  // Due schedules run from the dashboard (recurring, payroll,
-  // subscriptions, split payout). Each is a real testnet transaction.
-  if (store.me) {
+// Unified scheduler: one locked tick runs everything due (recurring,
+// payroll, subscriptions, split) every 15s while open, immediately on
+// tab refocus / reconnect, with backoff after failures and a visible
+// status line — instead of four separate timers that only fired once
+// at load. Still browser-bound (no server scheduler yet); settings and
+// processed-IDs on-chain keep two open tabs from double-paying.
+let schedBusy = false, schedFailures = 0, schedTimer = null;
+function schedStatus(msg) {
+  const el = $("scheduler-status");
+  if (el) el.textContent = "Scheduler: " + msg;
+}
+async function schedulerTick(reason = "tick") {
+  if (schedBusy || !store.me) return;
+  schedBusy = true;
+  try {
     await runDueRecurring(false);
     await runDuePayroll();
     await runDueSubs();
     await runDueSplit();
     await autoSplitCheck(false);
+    schedFailures = 0;
+    schedStatus(`watching · last check ${new Date().toLocaleTimeString("en-GB")}`);
+  } catch (e) {
+    schedFailures++;
+    const wait = Math.min(120, 15 * 2 ** schedFailures);
+    schedStatus(`retrying in ${wait}s (${errText(e)})`);
+    clearTimeout(schedTimer);
+    schedTimer = setTimeout(() => schedulerTick("retry"), wait * 1000);
   }
+  schedBusy = false;
+}
+setInterval(() => schedulerTick("interval"), 15000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) schedulerTick("refocus");
+});
+window.addEventListener("online", () => schedulerTick("online"));
+window.addEventListener("focus", () => schedulerTick("focus"));
+
+(async () => {
+  renderAllLists();
+  moveNavIndicator();
+  handleLandingHash();
+  // Balance and profile load in parallel; neither blocks first paint
+  // of the shell, and the scheduler starts right after.
+  await Promise.allSettled([refreshBalance(),
+    store.me ? loadProfile() : Promise.resolve()]);
+  if (store.me) schedulerTick("load");
+  else schedStatus("sign in to arm schedules");
 })();
 </script>
 </body>

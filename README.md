@@ -75,6 +75,18 @@ hands over signed inner transactions for fee-bumping. The Stellar SDK is bundled
 (`frontend/vendor/`) and Horizon/RPC go through a same-origin proxy, so the dashboard
 has no CDN dependency.
 
+## Round 5 notes
+
+Settings now merge instead of overwriting on sign-in, so a tier created
+seconds earlier cannot vanish while its on-chain sync is still in flight
+(the old "tiers offered: 0" analytics bug). One locked scheduler tick
+runs everything due every 15 seconds while the dashboard is open, on tab
+refocus and on reconnect, with backoff and a visible status line.
+Signing in on another device is a one-tap link/QR or a backup file —
+nobody copies a secret key by hand. Profile keys load in parallel, the
+QR library loads only when a link is shown, and history resolves names
+in parallel.
+
 ## Honest status (testnet demo)
 
 - Everything runs on **Stellar testnet**. No real value anywhere. The sponsor, deployer,
