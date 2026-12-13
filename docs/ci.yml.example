@@ -1,0 +1,29 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cargo tests (all Soroban contracts)
+        run: |
+          for c in escrow escrow-v2 registry profile; do
+            echo "== $c =="
+            cargo test --manifest-path contracts/$c/Cargo.toml
+          done
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Syntax-check scripts and API functions
+        run: |
+          for f in scripts/*.mjs api/*.js; do node --check "$f"; done
+      - name: Secret scan (Stellar secret-key pattern)
+        run: |
+          if grep -RInE 'S[A-Z2-7]{55}' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=target .; then
+            echo "Possible Stellar secret in repo"; exit 1
+          fi
+          echo "clean"

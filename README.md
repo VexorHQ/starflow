@@ -87,6 +87,17 @@ nobody copies a secret key by hand. Profile keys load in parallel, the
 QR library loads only when a link is shown, and history resolves names
 in parallel.
 
+## Round 6 notes
+
+Judged against the hackathon rubric, the weakest points were code quality
+signals and first-impression market fit. Round 6 adds CI definition (docs/ci.yml.example — enable as .github/workflows/ci.yml once the pushing token has workflow scope)
+(cargo tests for all four contracts, JS syntax check, secret-pattern scan
+on every push), `ARCHITECTURE.md` and `SECURITY.md` stating trust
+boundaries and demo gaps plainly, `npm test` / `npm run check`, and a
+logged-out landing strip that says who each module is for and links the
+live contracts for verification. Architecture and security docs:
+[ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md).
+
 ## Honest status (testnet demo)
 
 - Everything runs on **Stellar testnet**. No real value anywhere. The sponsor, deployer,

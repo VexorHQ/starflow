@@ -7,6 +7,10 @@
 <link rel="preconnect" href="https://horizon-testnet.stellar.org">
 <link rel="preconnect" href="https://soroban-testnet.stellar.org">
 <title>Starflow — money that moves to people, not addresses</title>
+<meta name="description" content="Starflow is a Stellar super-app: pay a username, run borderless payroll, lock milestone escrow, and tip creators — recipients need no wallet, no crypto, and no gas, just a link. Live on Stellar testnet.">
+<meta property="og:title" content="Starflow — money that moves to people, not addresses">
+<meta property="og:description" content="Payroll, escrow, creator tips and claim links in one username dashboard on Stellar. Testnet demo, real transactions.">
+<meta property="og:type" content="website">
 <style>
   :root{
     --ink:#10233f; --ink-2:#0b1a30; --ink-soft:#42597a; --sky:#eef2f7; --paper:#fbfcfe;
@@ -70,6 +74,10 @@
   .quick button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;
     padding:8px 16px;cursor:pointer;font-size:.92rem}
   .quick button:hover{border-color:var(--amber);background:#fdf6ea}
+  .proof{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
+  .proof .card{animation:rise .5s ease both}
+  .proof .card:nth-child(2){animation-delay:.07s}.proof .card:nth-child(3){animation-delay:.14s}
+  .proof a{color:var(--amber-deep);font-size:.86rem}
 
   /* ---- panels & forms ---- */
   section.panel{display:none;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);
@@ -235,6 +243,55 @@
   .cards>.empty{grid-column:1/-1}
   .toast{pointer-events:none}
   section.panel{scroll-margin-top:18px}
+
+  /* ---- round 6: modern layer over the night-sky identity ---- */
+  :root{--radius:18px;--shadow:0 10px 30px rgba(16,35,63,.10),0 2px 6px rgba(16,35,63,.06);
+    --shadow-lg:0 22px 48px rgba(11,26,48,.22)}
+  body{background:
+    radial-gradient(900px 480px at 85% -120px,rgba(232,163,61,.16),transparent 60%),
+    radial-gradient(700px 520px at -160px 38%,rgba(23,126,112,.12),transparent 62%),
+    linear-gradient(180deg,#f2f5fa,#e8eef6)}
+  aside.sidebar{background:
+    radial-gradient(340px 220px at 18% -40px,rgba(232,163,61,.28),transparent 65%),
+    linear-gradient(185deg,#132c4e 0%,#0b1a30 55%,#081426 100%);
+    box-shadow:inset -1px 0 0 rgba(255,255,255,.06)}
+  .brand{font-size:1.8rem;letter-spacing:.01em}
+  .brand .star{text-shadow:0 0 18px rgba(232,163,61,.75)}
+  nav.tabs button{border-radius:13px;padding:12px 14px;transition:background .22s,transform .22s,color .22s}
+  nav.tabs button:hover{transform:translateX(3px)}
+  nav.tabs button[aria-selected="true"]{background:linear-gradient(90deg,rgba(232,163,61,.24),rgba(232,163,61,.08));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 6px 16px rgba(0,0,0,.22)}
+  .page-head h1{font-size:clamp(2rem,4.4vw,2.7rem);letter-spacing:-.01em}
+  .account,section.panel{border-radius:var(--radius);box-shadow:var(--shadow);
+    border-color:rgba(213,222,234,.85)}
+  .account.hero{box-shadow:var(--shadow-lg);position:relative;overflow:hidden}
+  .account.hero::after{content:"✦";position:absolute;right:18px;top:-26px;font-size:7rem;
+    color:rgba(232,163,61,.13);pointer-events:none;line-height:1}
+  .balance{font-size:2.7rem}
+  .avatar{box-shadow:0 6px 16px rgba(232,163,61,.45)}
+  .quick button{box-shadow:0 3px 10px rgba(16,35,63,.07);transition:transform .18s,border-color .18s,background .18s}
+  .quick button:hover{transform:translateY(-2px)}
+  input,textarea,select{border-radius:12px;padding:12px 14px;transition:border-color .18s,box-shadow .18s}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--amber);
+    box-shadow:0 0 0 4px rgba(232,163,61,.22)}
+  .btn{border-radius:12px;padding:12px 24px;background:linear-gradient(180deg,#f2b45c,#e8a33d);
+    box-shadow:0 8px 20px rgba(232,163,61,.38);transition:transform .16s,box-shadow .16s,background .16s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(232,163,61,.45)}
+  .btn:active{transform:translateY(0)}
+  .btn.secondary{background:linear-gradient(180deg,#1a3a66,#10233f);box-shadow:0 8px 20px rgba(16,35,63,.30)}
+  .btn.ghost{box-shadow:none}
+  .card{border-radius:15px;box-shadow:0 4px 14px rgba(16,35,63,.06);
+    transition:transform .2s,box-shadow .2s}
+  .card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(16,35,63,.13)}
+  .proof .card h4{font-family:Georgia,serif;font-size:1.08rem}
+  h2{font-size:1.65rem}
+  .chip-btn{backdrop-filter:blur(6px);transition:background .18s,transform .18s}
+  .chip-btn:hover{transform:translateY(-1px)}
+  ::selection{background:rgba(232,163,61,.4)}
+  @media(max-width:760px){
+    .balance{font-size:2.1rem}
+    .account.hero::after{font-size:4.6rem;top:-14px}
+  }
 </style>
 </head>
 <body>
@@ -307,6 +364,24 @@
         signed-in browser — no secret key to copy by hand either way.</p>
     </div>
     <div class="out" id="onboard-out" style="flex-basis:100%"></div>
+  </div>
+
+  <div class="proof" id="proof-strip" aria-label="Who Starflow is for">
+    <div class="card"><h4>For borderless teams</h4>
+      <p>Payroll lands as claimable balances — a new hire in any country claims
+      with a link, no wallet setup before payday.</p></div>
+    <div class="card"><h4>For freelancers &amp; clients</h4>
+      <p>Milestone escrow in a Soroban contract, dispute freeze and a named
+      arbiter. Neither side trusts the other with custody.</p></div>
+    <div class="card"><h4>For creators</h4>
+      <p>Tips arrive in the asset you choose via path payment, tiers and
+      subscriptions renew themselves, splits pay collaborators automatically.</p></div>
+    <div class="card"><h4>Proof, not promises</h4>
+      <p>Four Soroban contracts live on testnet — usernames, settings, escrow,
+      milestones. Check them yourself:</p>
+      <p><a href="https://stellar.expert/explorer/testnet/contract/CCYQ2DO2UKIKWJCO4LIHMAWVACGXUA2O3GFRAKAE5F7SGGSGPP5YAWFF" target="_blank" rel="noopener">Registry</a> ·
+      <a href="https://stellar.expert/explorer/testnet/contract/CDBDAK55DTFA66X2QFVWLQFJRRI3WUC2WCHJL54ZQBPTZ2B2ZB6ANRZU" target="_blank" rel="noopener">Escrow v2</a> ·
+      <a href="https://github.com/VexorHQ/starflow" target="_blank" rel="noopener">Source</a></p></div>
   </div>
 
   <div class="account" id="claim-panel" style="margin-top:14px;display:none">
@@ -835,6 +910,7 @@ function renderAccount() {
     $("who").innerHTML = `Signed in as <b>@${esc(me.username)}</b>`;
     $("addr").textContent = me.publicKey;
     $("onboard").classList.add("hidden");
+    $("proof-strip").style.display = "none";
   } else {
     $("who").textContent = "No account yet — pick a username to begin.";
     $("addr").textContent = "";
