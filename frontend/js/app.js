@@ -278,12 +278,17 @@ function toast(msg) {
   if (!el) {
     el = document.createElement("div");
     el.className = "toast"; el.setAttribute("role", "status");
+    el.innerHTML = `<span class="toast-text"></span>` +
+      `<button class="toast-close" type="button" aria-label="Dismiss">×</button>`;
+    el.querySelector(".toast-close").addEventListener("click", () => {
+      clearTimeout(toastTimer); el.classList.remove("show");
+    });
     document.body.appendChild(el);
   }
-  el.textContent = msg;
+  el.querySelector(".toast-text").textContent = msg;
   requestAnimationFrame(() => el.classList.add("show"));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
 }
 function skeleton(id, rows = 3) {
   const el = $(id);
@@ -311,7 +316,6 @@ function renderAccount() {
   const me = store.me;
   $("account-card").classList.toggle("signed-in", !!me);
   $("avatar").textContent = me ? me.username[0].toUpperCase() : "✦";
-  $("acct-actions").style.display = me ? "flex" : "none";
   if (me) {
     $("who").innerHTML = `Signed in as <b>@${esc(me.username)}</b>`;
     $("addr").textContent = me.publicKey;
@@ -2358,12 +2362,11 @@ $("add-device").addEventListener("click", () => {
   if (!store.me) return;
   const link = `${location.origin}${location.pathname}` +
     `#signin=${store.me.secret}&user=${encodeURIComponent(store.me.username)}`;
-  out("onboard-out",
+  out("settings-out",
     `Open this on your other device to sign in as @${esc(store.me.username)}. ` +
     `Treat it like a password — anyone holding the link holds the account.` +
     linkBox(link, "Scan to sign in"));
-  showOnboardMessage();
-  $("onboard-out").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("settings-out").scrollIntoView({ behavior: "smooth", block: "center" });
 });
 // Passphrase-encrypted backup: PBKDF2 (210k rounds) -> AES-GCM, all in
 // WebCrypto. The file alone is useless without the passphrase — a real
@@ -2567,13 +2570,11 @@ $("passkey-create")?.addEventListener("click", async () => {
   try {
     await createPasskeyVault(store.me);
     toast("Passkey vault created — unlock with your device next time");
-    out("onboard-out", "A passkey-encrypted copy of your key is stored on " +
+    out("settings-out", "A passkey-encrypted copy of your key is stored on " +
       "this device. The signed-in copy stays for one-tap switching — " +
       "sign out and use “Unlock with passkey” to test it.");
-    showOnboardMessage();
     refreshPasskeyButton();
-  } catch (e) { outErr("onboard-out", e);
-    showOnboardMessage(); }
+  } catch (e) { outErr("settings-out", e); }
 });
 function refreshPasskeyButton() {
   const b = $("passkey-unlock");

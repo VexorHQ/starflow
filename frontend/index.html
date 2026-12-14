@@ -67,15 +67,6 @@
       <div>
         <div class="who" id="who">No account yet — pick a username to begin.</div>
         <div class="addr" id="addr"></div>
-        <div class="acct-actions" id="acct-actions" style="display:none">
-          <button class="chip-btn" id="add-device" type="button">Add another device</button>
-          <button class="chip-btn" id="backup-download" type="button">Download backup</button>
-          <button class="chip-btn" id="passkey-create" type="button">Protect with passkey</button>
-          <button class="chip-btn" id="switch-account" type="button">Switch account</button>
-          <button class="chip-btn" id="copy-address" type="button">Copy address</button>
-          <button class="chip-btn" id="toggle-balance" type="button" aria-pressed="false">Hide balance</button>
-          <button class="chip-btn" id="sign-out" type="button">Sign out</button>
-        </div>
       </div>
     </div>
     <div class="bal-block">
@@ -84,9 +75,9 @@
       <div class="who" id="other-balances" style="text-align:right"></div>
     </div>
     <div class="thumb-actions" role="group" aria-label="Quick money actions">
-      <button class="thumb-btn primary" id="receive-link" type="button"><span aria-hidden="true">✦</span>Receive</button>
-      <button class="thumb-btn" type="button" data-jump="pay"><span aria-hidden="true">➤</span>Pay someone</button>
-      <button class="thumb-btn" type="button" data-jump="pay" data-focus="request-amount"><span aria-hidden="true">↩</span>Request</button>
+      <button class="thumb-btn primary" id="receive-link" type="button"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13m0 0 5-5m-5 5-5-5"/></svg></span><span class="thumb-label">Receive</span></button>
+      <button class="thumb-btn" type="button" data-jump="pay" aria-label="Pay someone"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V7m0 0 5 5m-5-5-5 5"/></svg></span><span class="thumb-label">Pay</span></button>
+      <button class="thumb-btn" type="button" data-jump="pay" data-focus="request-amount"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></span><span class="thumb-label">Request</span></button>
     </div>
   </div>
 
@@ -470,6 +461,17 @@ lucia, 25</textarea>
     <div class="settings-wrap">
     <h2>Settings</h2>
     <p class="lede">Account, appearance, security and network — grouped like an app.</p>
+    <div class="hidden" aria-hidden="true">
+        <div class="acct-actions" id="acct-actions" >
+          <button class="chip-btn" id="add-device" type="button">Add another device</button>
+          <button class="chip-btn" id="backup-download" type="button">Download backup</button>
+          <button class="chip-btn" id="passkey-create" type="button">Protect with passkey</button>
+          <button class="chip-btn" id="switch-account" type="button">Switch account</button>
+          <button class="chip-btn" id="copy-address" type="button">Copy address</button>
+          <button class="chip-btn" id="toggle-balance" type="button" aria-pressed="false">Hide balance</button>
+          <button class="chip-btn" id="sign-out" type="button">Sign out</button>
+        </div>
+    </div>
 
     <div class="set-profile">
       <div class="avatar set-avatar" id="settings-avatar" aria-hidden="true">✦</div>
@@ -489,6 +491,7 @@ lucia, 25</textarea>
         <button type="button" data-theme-set="dark"><span class="swatch sw-dark"></span>☾ Dark</button>
         <button type="button" data-theme-set="system"><span class="swatch sw-system"></span>◐ System</button>
       </div>
+      <button class="set-row" type="button" data-mirror="toggle-balance"><span class="set-ico">◉</span><span class="set-text"><b>Hide balance</b><small>Mask amounts on Home and in Settings.</small></span><span class="chev">›</span></button>
     </div>
 
     <h3 class="set-head">Security</h3>
@@ -499,6 +502,7 @@ lucia, 25</textarea>
       <button class="set-row" type="button" data-mirror="switch-account"><span class="set-ico">⇄</span><span class="set-text"><b>Switch account</b><small>Saved accounts on this browser stay put.</small></span><span class="chev">›</span></button>
       <button class="set-row danger" type="button" data-mirror="sign-out"><span class="set-ico">⎋</span><span class="set-text"><b>Sign out</b><small>Settings reload from on-chain when you return.</small></span><span class="chev">›</span></button>
     </div>
+    <div class="out" id="settings-out"></div>
 
     <h3 class="set-head">Scheduler</h3>
     <div class="set-group">

@@ -79,7 +79,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(
         proxy=proxy_cfg,
         args=["--no-sandbox"])
-    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900},
+                              permissions=["clipboard-read", "clipboard-write"])
     page = ctx.new_page()
     console_errors = []
     def _console(m):
@@ -389,12 +390,17 @@ with sync_playwright() as pw:
     page.click("#panel-settings [data-theme-set='light']")
     page.wait_for_timeout(700)
     step("settings overhaul groups/status/theme", str(set_ui)[:200])
+    # Account actions live in Settings only — Home stays clean.
+    assert page.locator("#panel-home #acct-actions").count() == 0
+    assert page.locator("#panel-home #sign-out").count() == 0
+    page.click("#panel-settings [data-mirror='toggle-balance']")
     nav_click(page, "home")
-    page.click("#toggle-balance")
     assert page.text_content("#balance").strip() == "••••", page.text_content("#balance")
     assert page.text_content("#settings-total").strip() == "••••", \
         page.text_content("#settings-total")
-    page.click("#toggle-balance")
+    nav_click(page, "settings")
+    page.click("#panel-settings [data-mirror='toggle-balance']")
+    nav_click(page, "home")
     wait_text(page, "#balance", ".")
     assert "••••" not in page.text_content("#balance")
     step("hide/show balance", page.text_content("#balance").strip())
@@ -442,7 +448,37 @@ with sync_playwright() as pw:
     greet = page.text_content("#home-greeting")
     assert alice in greet, greet
     assert page.locator(".thumb-actions .thumb-btn:visible").count() == 3
-    step("home greeting + thumb actions", greet.strip())
+    heights = page.evaluate(
+        "() => [...document.querySelectorAll('.thumb-btn')]"
+        ".map(b => Math.round(b.getBoundingClientRect().height))")
+    widths = page.evaluate(
+        "() => [...document.querySelectorAll('.thumb-btn')]"
+        ".map(b => Math.round(b.getBoundingClientRect().width))")
+    assert max(widths) - min(widths) <= 1, f"thumb widths uneven: {widths}"
+    assert len(set(heights)) == 1, f"thumb buttons uneven: {heights}"
+    step("home greeting + thumb actions even", f"{greet.strip()} h={heights}")
+    # Toast (welcome popup) auto-hides and can be dismissed.
+    page.evaluate("() => document.querySelector('.toast')?.remove()")
+    page.click("#panel-home .thumb-btn.primary")
+    page.wait_for_selector("#receive-out .linkbox button", timeout=15_000)
+    page.click("#receive-out .linkbox button")
+    page.wait_for_selector(".toast.show", timeout=15_000)
+    page.click(".toast-close")
+    page.wait_for_function(
+        "() => !document.querySelector('.toast').classList.contains('show')"
+        " && getComputedStyle(document.querySelector('.toast')).opacity === '0'",
+        timeout=10_000)
+    step("toast dismissible + fades out")
+    # Signed-in mobile Home screenshot (Junes bug report view).
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("scrollTo(0, 0)")
+    page.wait_for_timeout(800)
+    assert page.evaluate(
+        "() => document.documentElement.scrollWidth - innerWidth") <= 0
+    page.screenshot(path="screenshot-mobile-home-login.png")
+    step("screenshot-mobile-home-login.png")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.wait_for_timeout(500)
     page.click(".thumb-btn[data-jump='pay']:not([data-focus])")
     page.wait_for_selector("#panel-pay.active", timeout=10_000)
     step("thumb Pay someone -> Pay panel")
@@ -495,11 +531,11 @@ with sync_playwright() as pw:
     page.evaluate("() => window.starflowSyncIdle()")
     # Sign in like a person: "Add another device" link, opened in a
     # fresh browser context. No secret copied by hand.
-    nav_click(page, "home")
-    page.click("#add-device")
-    wait_text(page, "#onboard-out", "Open this on your other device")
+    nav_click(page, "settings")
+    page.click("#panel-settings [data-mirror='add-device']")
+    wait_text(page, "#settings-out", "Open this on your other device")
     signin_link = page.evaluate(
-        "() => document.querySelector('#onboard-out .claimlink').textContent")
+        "() => document.querySelector('#settings-out .claimlink').textContent")
     assert "#signin=" in signin_link, signin_link
     step("add-device sign-in link created", signin_link.split("#")[0])
     ctx5 = browser.new_context(viewport={"width": 1280, "height": 900})
@@ -537,7 +573,7 @@ with sync_playwright() as pw:
 
     # 20. Passkey vault via CDP virtual authenticator (PRF if the
     #     virtual authenticator supports it; honest skip otherwise).
-    nav_click(fresh, "home")  # passkey button lives on Home
+    nav_click(fresh, "settings")  # passkey lives in Settings
     try:
         cdp = ctx5.new_cdp_session(fresh)
         cdp.send("WebAuthn.enable")
@@ -545,21 +581,21 @@ with sync_playwright() as pw:
             "protocol": "ctap2", "transport": "internal",
             "hasResidentKey": True, "hasUserVerification": True,
             "isUserVerified": True, "automaticPresenceSimulation": True}})
-        fresh.click("#passkey-create")
+        fresh.click("#panel-settings [data-mirror='passkey-create']")
         fresh.wait_for_timeout(4000)
         vault = fresh.evaluate(
             "() => localStorage.getItem('starflow-passkey-vault')")
         if vault:
             assert "secret" not in vault
             step("passkey PRF vault created (ciphertext only)", alice)
-            fresh.click("#sign-out")
+            fresh.click("#panel-settings [data-mirror='sign-out']")
             fresh.wait_for_timeout(1000)
             fresh.click("#passkey-unlock")
             wait_text(fresh, "#who", alice, timeout=60_000)
             step("passkey unlock restores account", alice)
         else:
             step("passkey PRF unsupported by virtual authenticator",
-                 fresh.text_content("#onboard-out").strip()[:140])
+                 fresh.text_content("#settings-out").strip()[:140])
     except Exception as e:
         step("passkey virtual authenticator unavailable", str(e)[:140])
 
