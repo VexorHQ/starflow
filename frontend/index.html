@@ -76,6 +76,7 @@
       <div class="balance"><span id="balance">—</span> <small>XLM</small></div>
       <div class="who" id="other-balances" style="text-align:right"></div>
     </div>
+    <div class="session-status" id="session-status" role="status" aria-live="polite"><span class="session-dot" aria-hidden="true"></span><span id="session-status-text">Checking Stellar testnet…</span><button class="session-refresh" id="session-refresh" type="button">Reconnect</button></div>
     <div class="thumb-actions" role="group" aria-label="Quick money actions">
       <button class="thumb-btn primary" id="receive-link" type="button"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13m0 0 5-5m-5 5-5-5"/></svg></span><span class="thumb-label">Receive</span></button>
       <button class="thumb-btn" type="button" data-jump="pay" aria-label="Pay someone"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V7m0 0 5 5m-5-5-5 5"/></svg></span><span class="thumb-label">Pay</span></button>
@@ -544,6 +545,18 @@ lucia, 25</textarea>
     schedules, tiers and split settings live on-chain in the Starflow profile contract
     (this browser only caches them); every payment they trigger is a real testnet transaction.
   </footer>
+<dialog class="review-sheet" id="review-sheet" aria-labelledby="review-title">
+  <form method="dialog">
+    <p class="review-kicker">Review before signing</p>
+    <h2 id="review-title">Confirm transaction</h2>
+    <dl class="review-rows" id="review-rows"></dl>
+    <p class="review-note" id="review-note"></p>
+    <div class="review-actions">
+      <button class="btn ghost" id="review-cancel" value="cancel" type="submit">Go back</button>
+      <button class="btn" id="review-confirm" value="confirm" type="submit">Confirm &amp; sign</button>
+    </div>
+  </form>
+</dialog>
 </main>
 </div>
 

@@ -319,6 +319,35 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
 }
+// Round 18 (JarvisAI): visible session health + review before signing.
+let lastSyncAt = null;
+function renderSessionStatus(state, detail = "") {
+  const el = $("session-status"), txt = $("session-status-text");
+  if (!el || !txt) return;
+  el.className = "session-status" + (state ? " " + state : "");
+  txt.textContent = detail || (!navigator.onLine
+    ? "Offline — balances may be stale. Reconnect before signing."
+    : store.me
+      ? `Connected to Stellar testnet${lastSyncAt ? " · synced " + lastSyncAt : ""}`
+      : "Stellar testnet ready — sign in to sync your account.");
+}
+function reviewTransaction({ title, rows, note, confirmLabel = "Confirm & sign" }) {
+  const dlg = $("review-sheet");
+  if (!dlg?.showModal) return Promise.resolve(true);
+  $("review-title").textContent = title;
+  $("review-rows").innerHTML = rows.map(([k, v]) =>
+    `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  $("review-note").textContent = note;
+  $("review-confirm").textContent = confirmLabel;
+  return new Promise((resolve) => {
+    const done = () => { dlg.removeEventListener("close", done);
+      resolve(dlg.returnValue === "confirm"); };
+    dlg.addEventListener("close", done);
+    dlg.returnValue = "cancel";
+    dlg.showModal();
+    $("review-cancel").focus();
+  });
+}
 function skeleton(id, rows = 3) {
   const el = $(id);
   if (el) el.innerHTML = Array.from({ length: rows },
@@ -479,6 +508,7 @@ function renderSavedAccounts() {
 }
 async function refreshBalance() {
   renderAccount();
+  renderSessionStatus(navigator.onLine ? "" : "bad");
   if (!store.me) return;
   const pub = store.me.publicKey;
   try {
@@ -507,7 +537,16 @@ async function refreshBalance() {
     // next panel open auto-reloads instead of trusting the cache.
     for (const k of Object.keys(autoLoadState))
       if (!autoLoadState[k].busy) delete autoLoadState[k];
-  } catch { if (store.me?.publicKey === pub) $("balance").textContent = "—"; }
+    lastSyncAt = new Date().toLocaleTimeString("en-GB",
+      { hour: "2-digit", minute: "2-digit" });
+    renderSessionStatus("ok");
+  } catch {
+    if (store.me?.publicKey === pub) {
+      $("balance").textContent = "—";
+      renderSessionStatus("bad",
+        "Could not reach Stellar testnet — check your connection, then Reconnect.");
+    }
+  }
 }
 $("copy-address").addEventListener("click", async (ev) => {
   if (!store.me) return;
@@ -1242,6 +1281,21 @@ $("pay-send").addEventListener("click", async (ev) => {
   if (!validUsername(to)) return out("pay-out", "Usernames are 3–20 letters, numbers or underscores.", false);
   if (isSelf(to)) return out("pay-out", "That is your own username.", false);
   if (!validAmount(amount)) return out("pay-out", "Enter a valid amount (max 7 decimals).", false);
+  if (!navigator.onLine) return out("pay-out",
+    "You are offline. Reconnect before signing — nothing was sent.", false);
+  const expirySel = $("pay-expiry");
+  const ok = await reviewTransaction({
+    title: `Send ${fmt(amount)} XLM to @${to}?`,
+    rows: [["Recipient", "@" + to], ["Amount", fmt(amount) + " XLM"],
+      ["Network", "Stellar testnet (demo funds)"],
+      ["Note", $("pay-note").value.trim() || "—"],
+      ["If unregistered", "Claim link · expires " +
+        (expirySel?.selectedOptions?.[0]?.textContent || "in 7 days")]],
+    note: "If @"+to+" already has Starflow, this lands in their account. " +
+      "Otherwise it waits in a claimable balance behind your link. " +
+      "Testnet transactions cannot be undone.",
+  });
+  if (!ok) return out("pay-out", "Cancelled — nothing was sent.");
   ev.target.disabled = true;
   try {
     const { hash, link } = await sendPay(to, amount, Number($("pay-expiry")?.value || 0), $("pay-note").value.trim());
@@ -1355,6 +1409,18 @@ $("request-pay-btn").addEventListener("click", async (ev) => {
     if (!validUsername(to)) throw new Error("That request link has an invalid username.");
     if (!validAmount(amount)) throw new Error("That request link has an invalid amount.");
     if (isSelf(to)) throw new Error("This is your own pay link — share it, don't pay it.");
+    if (!navigator.onLine) throw new Error(
+      "You are offline. Reconnect before signing — nothing was sent.");
+    const okReq = await reviewTransaction({
+      title: `Pay ${fmt(amount)} XLM to @${to}?`,
+      rows: [["Recipient", "@" + to], ["Amount", fmt(amount) + " XLM"],
+        ["Network", "Stellar testnet (demo funds)"],
+        ["Note", $("request-pay-note").value.trim() || note || "—"]],
+      note: "This pays the request link you opened. " +
+        "Testnet transactions cannot be undone.",
+    });
+    if (!okReq) { ev.target.disabled = false;
+      return out("request-pay-out", "Cancelled — nothing was sent."); }
     const dest = await resolveUsername(to);
     if (!dest) throw new Error(`@${to} is not registered on-chain.`);
     const payerNote = $("request-pay-note").value.trim();
@@ -1873,6 +1939,19 @@ $("tip-send").addEventListener("click", async (ev) => {
   if (!validAmount(amount)) return out("tip-out", "Enter a valid amount.", false);
   ev.target.disabled = true;
   try {
+    if (!navigator.onLine) throw new Error(
+      "You are offline. Reconnect before signing — nothing was sent.");
+    const okTip = await reviewTransaction({
+      title: `Tip @${to} in ${destCode}?`,
+      rows: [["Creator", "@" + to], ["You send", fmt(amount) + " XLM"],
+        ["Creator receives", destCode + " via path payment"],
+        ["Network", "Stellar testnet (demo funds)"]],
+      note: "Starflow quotes the testnet order book and protects the " +
+        "creator with a 1% minimum-received floor.",
+      confirmLabel: "Confirm tip",
+    });
+    if (!okTip) { ev.target.disabled = false;
+      return out("tip-out", "Cancelled — nothing was sent."); }
     const dest = await resolveUsername(to);
     if (!dest) return out("tip-out", `@${to} is not registered yet.`, false);
     const destAsset = ASSETS[destCode] || StellarSdk.Asset.native();
@@ -2753,7 +2832,16 @@ setInterval(() => schedulerTick("interval"), 15000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) schedulerTick("refocus");
 });
-window.addEventListener("online", () => schedulerTick("online"));
+window.addEventListener("online", () => {
+  renderSessionStatus("ok", "Back online — syncing with Stellar testnet…");
+  refreshBalance(); checkPendingTx(); schedulerTick("online");
+});
+window.addEventListener("offline", () => renderSessionStatus("bad"));
+$("session-refresh")?.addEventListener("click", async () => {
+  renderSessionStatus("", "Reconnecting to Stellar testnet…");
+  await refreshBalance();
+  if (store.me) { checkPendingTx(); schedulerTick("reconnect"); }
+});
 // Passkey vault (WebAuthn PRF): secret stored only as ciphertext,
 // unlocked by the device authenticator. Honest fallback copy when
 // the browser/passkey lacks PRF.

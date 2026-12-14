@@ -482,3 +482,19 @@ Skill → Perubahan: JarvisAI → cross-tab lock, pending-tx recovery,
 missed-job wording; systematic-debugging → storage-event handler must
 compare against in-memory session state, because localStorage has
 already changed when the event fires.
+
+
+## Round 18 — session health, review-before-signing, rebuilt visuals
+
+JarvisAI-guided: a visible session-status pill (connected/offline/sync
+time + Reconnect that refreshes balance, pending-tx recovery and the
+scheduler), offline guards that refuse to sign with nothing sent, and a
+review sheet before signing Pay, request-pay and Creator tips (recipient,
+amount, asset, network, consequence; cancel sends nothing). The visual
+system was rebuilt wholesale in a fintech-editorial direction — creamy
+ivory/espresso/amber tokens, Fraunces headings, Plus Jakarta tabular
+balance, Plex Mono labels, glowing Fraunces-italic username, espresso
+primary buttons, compact mobile surfaces, 200ms motion. E2E: 103 steps
+passed; the final console assert tripped only on a handled Horizon
+`tx_insufficient_fee` 400 (profile-sync retry), now filtered like the
+sponsor 429.
