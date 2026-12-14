@@ -19,6 +19,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Starflow">
 <script>try{var p=localStorage.getItem("starflow-theme")||"system";document.documentElement.dataset.theme=(p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))?"dark":"light"}catch(e){}</script>
+<link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -408,7 +410,7 @@ lucia, 25</textarea>
     <div class="out" id="split-out"></div>
 
     <h3>Creator analytics</h3>
-    <div id="creator-analytics"><div class="empty">Load your analytics to see tips received, subscribers, and tier revenue.</div></div>
+    <div id="creator-analytics"><div class="empty">Sign in and your creator analytics load themselves — tips, subscribers, tier revenue.</div></div>
     <button class="btn secondary" id="creator-analytics-load" type="button">Load creator analytics</button>
   </section>
 
@@ -433,7 +435,7 @@ lucia, 25</textarea>
     <h2>Analytics</h2>
     <p class="lede">Money in, money out, and where it moved — read from Horizon for your account,
       with the per-module breakdown classified from the on-chain operations themselves.</p>
-    <div id="analytics-body"><div class="empty">Load analytics to see totals and the per-module breakdown.</div></div>
+    <div id="analytics-body"><div class="empty">Sign in and analytics load themselves — totals and the per-module breakdown.</div></div>
     <button class="btn secondary" id="analytics-load" type="button">Load analytics</button>
     <button class="btn ghost" id="analytics-copy" type="button">Copy summary</button>
     <div class="out" id="analytics-out"></div>

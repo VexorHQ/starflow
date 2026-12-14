@@ -3,10 +3,14 @@
 // it cannot sign transactions (keys never leave the page), so it
 // nudges the user and any open tab runs the due payments. Honest
 // boundary, stated in the UI copy too.
-const CACHE = "starflow-shell-v12";
+const CACHE = "starflow-shell-v13";
 const SHELL = ["./", "index.html", "styles.css", "js/app.js",
   "logo.svg", "js/alive.js", "js/config.js", "js/util.js", "js/passkey.js",
   "vendor/stellar-sdk.min.js", "vendor/qrcode.js",
+  "fonts/fraunces-latin.woff2", "fonts/fraunces-italic-username.woff2",
+  "fonts/plus-jakarta-sans-latin.woff2",
+  "fonts/ibm-plex-mono-500-latin.woff2",
+  "fonts/ibm-plex-mono-600-latin.woff2",
   "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

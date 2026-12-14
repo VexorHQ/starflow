@@ -183,9 +183,8 @@ with sync_playwright() as pw:
     txt = wait_text(page, "#escrow-action-out", "Released")
     step("escrow release", txt.strip()[:120])
 
-    # 7. History shows usernames.
+    # 7. History auto-loads on open (Junes bug: no Refresh click).
     nav_click(page, "history")
-    page.click("#history-load")
     page.wait_for_function(
         "() => document.querySelectorAll('#history-list li').length > 2",
         timeout=60_000)
@@ -335,15 +334,14 @@ with sync_playwright() as pw:
     step("automatic split payout (no button)", txt.strip()[:180])
     assert "Supporter" in page.text_content("#tier-list"), page.text_content("#tier-list")
     step("tier listed for creator", "Supporter")
-    page.click("#creator-analytics-load")
+    nav_click(page, "creator")  # auto-loads, no Load click
     txt = wait_text(page, "#creator-analytics", "distinct supporters")
     assert re.search(r"1\s*tiers offered", txt), f"tiers offered bug: {txt}"
     step("creator analytics tiers offered = 1", "round-4 bug fixed")
     step("creator analytics", re.sub(r"\s+", " ", txt.strip())[:180])
 
     # 16. Reputation + analytics dashboards.
-    nav_click(page, "reputation")
-    page.click("#reputation-load")
+    nav_click(page, "reputation")  # auto-loads, no Load click
     txt = wait_text(page, "#reputation-body", "Computed entirely on-chain", timeout=180_000)
     step("reputation", re.sub(r"\s+", " ", txt.strip())[:200])
     shot(page, "reputation")
@@ -414,8 +412,7 @@ with sync_playwright() as pw:
         "() => document.querySelector('#payroll-preview').textContent.includes('appears more than once')",
         timeout=10_000)
     step("payroll duplicate warning", page.text_content("#payroll-preview").strip()[:120])
-    nav_click(page, "analytics")
-    page.click("#analytics-load")
+    nav_click(page, "analytics")  # auto-loads, no Load click
     txt = wait_text(page, "#analytics-body", "Volume by module", timeout=180_000)
     step("analytics", re.sub(r"\s+", " ", txt.strip())[:200])
     assert page.locator("#analytics-body .cf-day").count() == 14, "cashflow 14 days"

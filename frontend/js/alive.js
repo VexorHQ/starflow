@@ -234,7 +234,10 @@ const paintGreeting = () => {
   const h = new Date().getHours();
   const part = h < 5 ? "Up late" : h < 12 ? "Good morning"
     : h < 18 ? "Good afternoon" : "Good evening";
-  greeting.textContent = `${part}, @${m[1]}`;
+  const name = document.createElement("span");
+  name.className = "username";
+  name.textContent = `@${m[1]}`;
+  greeting.replaceChildren(`${part}, `, name);
 };
 if (whoEl) new MutationObserver(paintGreeting)
   .observe(whoEl, { childList: true, characterData: true, subtree: true });

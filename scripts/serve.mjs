@@ -17,7 +17,7 @@ import * as S from "@stellar/stellar-sdk";
 
 const root = new URL("../frontend/", import.meta.url).pathname;
 const repoRoot = new URL("../", import.meta.url).pathname;
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const horizon = new S.Horizon.Server("https://horizon-testnet.stellar.org");
 
 const envText = existsSync(join(repoRoot, ".env.local"))

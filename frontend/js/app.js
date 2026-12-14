@@ -359,7 +359,7 @@ function renderAccount() {
   $("account-card").classList.toggle("signed-in", !!me);
   $("avatar").textContent = me ? me.username[0].toUpperCase() : "✦";
   if (me) {
-    $("who").innerHTML = `Signed in as <b>@${esc(me.username)}</b>`;
+    $("who").innerHTML = `Signed in as <span class="username">@${esc(me.username)}</span>`;
     $("addr").textContent = me.publicKey;
     $("onboard").classList.add("hidden");
     $("proof-strip").style.display = "none";
@@ -374,7 +374,9 @@ function renderAccount() {
     $("proof-strip").style.display = "";
   }
   const sw = $("settings-who"), se = $("settings-explorer");
-  if (sw) sw.textContent = me ? `Signed in as @${me.username}` : "No account yet.";
+  if (sw) sw.innerHTML = me
+    ? `Signed in as <span class="username">@${esc(me.username)}</span>`
+    : "No account yet.";
   if (se) se.innerHTML = me
     ? `<a href="https://stellar.expert/explorer/testnet/account/${me.publicKey}" target="_blank" rel="noopener">View my account on the explorer</a>`
     : "";
@@ -428,6 +430,7 @@ function wipeAccountUI() {
       "claim-username-status"])
     if ($(id)) $(id).innerHTML = "";
   historyRows = [];
+  for (const k of Object.keys(autoLoadState)) delete autoLoadState[k];
   claimSecret = null;
   const toastEl = document.querySelector(".toast");
   if (toastEl) toastEl.classList.remove("show");
@@ -446,7 +449,14 @@ function switchToAccount(account) {
     renderAccount(); renderAllLists(); refreshBalance();
     try { if (account) await loadProfile(); }
     finally { if (gen === switchGen) settingsReady = true; }
-    if (gen === switchGen) renderAllLists();
+    if (gen === switchGen) {
+      renderAllLists();
+      if (account) {
+        preloadAccountData();
+        renderSettingsScheduler();
+        schedulerTick("login");
+      }
+    }
   });
   return switchChain;
 }
@@ -488,6 +498,10 @@ async function refreshBalance() {
     const tot = $("settings-total");
     if (tot) tot.textContent = hide ? "••••"
       : Object.entries(byCode).map(([c, v]) => `${fmt(v)} ${c}`).join(" · ");
+    // Money moved (or first load): panel data may be stale, so the
+    // next panel open auto-reloads instead of trusting the cache.
+    for (const k of Object.keys(autoLoadState))
+      if (!autoLoadState[k].busy) delete autoLoadState[k];
   } catch { if (store.me?.publicKey === pub) $("balance").textContent = "—"; }
 }
 $("copy-address").addEventListener("click", async (ev) => {
@@ -798,6 +812,7 @@ function showPanel(name) {
   document.querySelectorAll("section.panel").forEach((p) => p.classList.remove("active"));
   $("panel-" + name).classList.add("active");
   if (name === "home") renderAttention();
+  autoLoadPanel(name);
 }
 document.querySelectorAll("nav.tabs button").forEach((btn) =>
   btn.addEventListener("click", () => showPanel(btn.dataset.panel)));
@@ -2083,9 +2098,10 @@ async function runDueSplit() {
   } catch { /* leave due; user can run manually */ }
 }
 
-$("creator-analytics-load").addEventListener("click", async () => {
+async function loadCreatorAnalytics() {
   skeleton("creator-analytics", 3);
   if (!store.me) return out("tip-out", "Create your account first.", false);
+  const pub = store.me.publicKey;
   try {
     const page = await horizon.payments().forAccount(store.me.publicKey)
       .order("desc").limit(50).call();
@@ -2109,6 +2125,7 @@ $("creator-analytics-load").addEventListener("click", async () => {
     const myTiers = lsArray("starflow-tiers")
       .filter((t) => (t.creator || "").toLowerCase() === store.me.username.toLowerCase());
     const subsOut = lsArray("starflow-subscriptions");
+    if (store.me?.publicKey !== pub) return;
     $("creator-analytics").innerHTML = `
       <div class="stat-grid">
         <div class="stat"><div class="v">${tipCount}</div><div class="k">incoming payments (latest 50)</div></div>
@@ -2121,7 +2138,8 @@ $("creator-analytics-load").addEventListener("click", async () => {
       </div>
       <p class="sub">Read live from Horizon for @${esc(store.me.username)}; sponsor seeding is excluded.</p>`;
   } catch (e) { outErr("tip-out", e); }
-});
+}
+$("creator-analytics-load").addEventListener("click", loadCreatorAnalytics);
 
 // ---- Reputation + analytics: computed from on-chain data only ----
 // Classification of Horizon operations (latest 200): a transaction paying
@@ -2161,13 +2179,14 @@ async function escrowStats(me = store.me.publicKey) {
   }
   return { involved, completed };
 }
-async function renderReputation(pub, username) {
+async function renderReputation(pub, username, guardOwn = false) {
   const records = await fetchOperations(200, pub);
   const { counts, counterparties } = classifyOps(records, pub, CONFIG.sponsor);
   const escStats = await escrowStats(pub);
   counts.escrow = escStats.involved;
   const { score, level, rows } = reputationScore(counts, counterparties);
   const max = Math.max(1, ...rows.map((r) => r.total));
+  if (guardOwn && store.me?.publicKey !== pub) return;
   $("reputation-body").innerHTML = `
     <div class="stat-grid">
       <div class="stat"><div class="score-ring" style="--score:${Math.min(100, score)}">${score}</div><div class="k">reputation score</div></div>
@@ -2188,18 +2207,19 @@ async function renderReputation(pub, username) {
   requestAnimationFrame(() => document.querySelectorAll("#reputation-body .bar-fill")
     .forEach((b) => { b.style.width = b.dataset.w; }));
 }
-$("reputation-load").addEventListener("click", async () => {
+async function loadReputation() {
   skeleton("reputation-body", 4);
   if (!store.me) return out("reputation-out", "Create your account first.", false);
   try {
-    await renderReputation(store.me.publicKey, store.me.username);
+    await renderReputation(store.me.publicKey, store.me.username, true);
     out("reputation-out", "");
   } catch (e) {
     $("reputation-body").innerHTML =
       `<div class="empty">Could not load reputation: ${esc(errText(e))}</div>`;
     outErr("reputation-out", e);
   }
-});
+}
+$("reputation-load").addEventListener("click", loadReputation);
 // Check anyone before you pay or escrow with them — no account needed,
 // the score is public on-chain data resolved through the registry.
 $("reputation-lookup").addEventListener("click", async () => {
@@ -2223,9 +2243,10 @@ $("reputation-lookup").addEventListener("click", async () => {
   }
 });
 
-$("analytics-load").addEventListener("click", async () => {
+async function loadAnalytics() {
   skeleton("analytics-body", 4);
   if (!store.me) return out("analytics-out", "Create your account first.", false);
+  const pub = store.me.publicKey;
   try {
     // Operations (not just payments) so claim-link funding and path
     // payments count on the side they actually left/entered.
@@ -2263,6 +2284,7 @@ $("analytics-load").addEventListener("click", async () => {
     const perModule = { ...volume, escrow: escStats.involved };
     const mods = ["pay", "payroll", "escrow", "creator"];
     const max = Math.max(1, ...mods.map((m) => perModule[m] || 0));
+    if (store.me?.publicKey !== pub) return;
     $("analytics-body").innerHTML = `
       <div class="stat-grid">
         <div class="stat"><div class="v">+${fmt(inXlm)}</div><div class="k">XLM in (latest 50)</div></div>
@@ -2309,7 +2331,8 @@ $("analytics-load").addEventListener("click", async () => {
       `<div class="empty">Could not load analytics: ${esc(errText(e))}</div>`;
     outErr("analytics-out", e);
   }
-});
+}
+$("analytics-load").addEventListener("click", loadAnalytics);
 
 // ---- History with human labels, dates, sponsor recognised ----
 // Rows are structured once ({date,label,amount,asset,hash}) so search,
@@ -2346,7 +2369,7 @@ $("history-export").addEventListener("click", () => {
   a.click(); URL.revokeObjectURL(a.href);
   toast(`Exported ${rows.length} movement${rows.length === 1 ? "" : "s"} as CSV`);
 });
-$("history-load").addEventListener("click", async () => {
+async function loadHistory() {
   skeleton("history-list", 4);
   if (!store.me) return out("history-out", "Create your account first.", false);
   try {
@@ -2355,12 +2378,13 @@ $("history-load").addEventListener("click", async () => {
     // loop below then hits only the cache.
     await Promise.all([...new Set(page.records.flatMap((r) =>
       [r.from, r.to, r.funder].filter(Boolean)))].map((a) => usernameOf(a)));
-    historyRows = [];
+    const pub = store.me.publicKey;
+    const rows = [];
     for (const r of page.records) {
       const base = { date: r.created_at || "", hash: r.transaction_hash || "" };
       if (r.type === "create_account") {
         const funder = r.funder ? await usernameOf(r.funder) : "Starflow sponsor";
-        historyRows.push({ ...base, asset: "XLM",
+        rows.push({ ...base, asset: "XLM",
           amount: Number(r.starting_balance || 0),
           label: `Account created, sponsored by ${funder}` });
       } else if (r.type === "payment" || r.type.startsWith("path_payment")) {
@@ -2373,30 +2397,68 @@ $("history-load").addEventListener("click", async () => {
         const label = r.type.startsWith("path_payment")
           ? (incoming ? "Tip received from" : "Tip sent to")
           : (incoming ? "Received from" : "Sent to");
-        historyRows.push({ ...base, amount: incoming ? amt : -amt,
+        rows.push({ ...base, amount: incoming ? amt : -amt,
           asset: isPath && !incoming
             ? (r.source_asset_code || "XLM")
             : (r.asset_code || r.destination_asset_code || "XLM"),
           label: `${label} ${await usernameOf(other)}` });
       } else if (r.type === "create_claimable_balance") {
-        historyRows.push({ ...base, amount: -Number(r.amount || 0),
+        rows.push({ ...base, amount: -Number(r.amount || 0),
           asset: r.asset === "native" ? "XLM" : r.asset.split(":")[0],
           label: "Claim link funded — waiting for them to claim" });
       } else if (r.type === "claim_claimable_balance") {
-        historyRows.push({ ...base, amount: Number(r.amount || 0),
+        rows.push({ ...base, amount: Number(r.amount || 0),
           asset: r.asset && r.asset !== "native" ? r.asset.split(":")[0] : "XLM",
           label: "Claimed waiting money" });
       } else {
-        historyRows.push({ ...base, amount: null, asset: "",
+        rows.push({ ...base, amount: null, asset: "",
           label: r.type === "invoke_host_function"
             ? "Contract call (username registry / escrow)"
             : r.type.replaceAll("_", " ") });
       }
     }
+    if (store.me?.publicKey !== pub) return; // switched mid-load
+    historyRows = rows;
     renderHistory();
     out("history-out", "");
   } catch (e) { outErr("history-out", e); renderHistory(); }
-});
+}
+$("history-load").addEventListener("click", loadHistory);
+
+// Auto-load after login (Junes: History must appear without clicking
+// Refresh). Every data panel loads itself when opened and preloads in
+// the background on login/switch/page-load; the manual buttons stay
+// as refresh. In-flight + 15s freshness guards stop duplicate calls,
+// and wipeAccountUI clears the cache so switch-back reloads fresh.
+const autoLoadState = {};
+function autoLoad(key, fn) {
+  if (!store.me) return;
+  const pub = store.me.publicKey;
+  const st = autoLoadState[key];
+  if (st?.pub === pub && (st.busy || Date.now() - st.at < 15_000)) return;
+  autoLoadState[key] = { pub, busy: true, at: Date.now() };
+  Promise.resolve().then(fn).catch(() => {}).finally(() => {
+    const cur = autoLoadState[key];
+    if (cur?.pub === pub) { cur.busy = false; cur.at = Date.now(); }
+  });
+}
+function autoLoadPanel(name) {
+  if (!store.me) return;
+  if (name === "history") autoLoad("history", loadHistory);
+  else if (name === "analytics") autoLoad("analytics", loadAnalytics);
+  else if (name === "creator") autoLoad("creator", loadCreatorAnalytics);
+  else if (name === "reputation") autoLoad("reputation", loadReputation);
+  else if (name === "settings") { refreshBalance(); renderSettingsScheduler(); }
+  else if (name === "home") refreshBalance();
+  else renderAllLists();
+}
+function preloadAccountData() {
+  if (!store.me) return;
+  autoLoad("history", loadHistory);
+  autoLoad("analytics", loadAnalytics);
+  autoLoad("creator", loadCreatorAnalytics);
+  autoLoad("reputation", loadReputation);
+}
 
 // ---- Sign in on another device, like a person would ----
 // "Add another device" makes a one-tap link + QR (the secret rides in
@@ -2686,7 +2748,7 @@ window.addEventListener("focus", () => schedulerTick("focus"));
   await Promise.allSettled([refreshBalance(),
     store.me ? loadProfile() : Promise.resolve()]);
   settingsReady = true;
-  if (store.me) schedulerTick("load");
+  if (store.me) { preloadAccountData(); schedulerTick("load"); }
   else schedStatus("sign in to arm schedules");
 })();
 // Settings contract copy buttons.
