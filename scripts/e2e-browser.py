@@ -97,6 +97,10 @@ with sync_playwright() as pw:
     page.click("#create-account")
     txt = wait_text(page, "#onboard-out", "Welcome")
     step("onboard sponsored", txt.strip()[:140])
+    dev = page.evaluate(
+        "() => JSON.parse(localStorage.getItem('starflow-device-usernames'))")
+    assert dev == [alice], dev
+    step("device username recorded (1 of 5)", str(dev))
     wait_text(page, "#balance", "100")
     step("balance seeded", page.text_content("#balance"))
 
@@ -456,7 +460,14 @@ with sync_playwright() as pw:
         ".map(b => Math.round(b.getBoundingClientRect().width))")
     assert max(widths) - min(widths) <= 1, f"thumb widths uneven: {widths}"
     assert len(set(heights)) == 1, f"thumb buttons uneven: {heights}"
-    step("home greeting + thumb actions even", f"{greet.strip()} h={heights}")
+    assert heights[0] <= 56, f"thumb buttons too big: {heights}"
+    bgs = page.evaluate(
+        "() => [...document.querySelectorAll('.thumb-btn')]"
+        ".map(b => getComputedStyle(b).backgroundColor + '|' +"
+        " getComputedStyle(b).backgroundImage)")
+    assert len(set(bgs)) == 1, f"thumb colors differ: {bgs}"
+    step("home greeting + thumb actions even, compact, one color",
+         f"{greet.strip()} h={heights} bg={bgs[0]}")
     # Toast (welcome popup) auto-hides and can be dismissed.
     page.evaluate("() => document.querySelector('.toast')?.remove()")
     page.click("#panel-home .thumb-btn.primary")
@@ -475,6 +486,15 @@ with sync_playwright() as pw:
     page.wait_for_timeout(800)
     assert page.evaluate(
         "() => document.documentElement.scrollWidth - innerWidth") <= 0
+    mthumb = page.evaluate(
+        "() => [...document.querySelectorAll('.thumb-btn')].map(b => {"
+        "const r = b.getBoundingClientRect();"
+        "return {h: Math.round(r.height), w: Math.round(r.width),"
+        " bg: getComputedStyle(b).backgroundColor}}) ")
+    assert len({t["h"] for t in mthumb}) == 1, mthumb
+    assert mthumb[0]["h"] <= 58, f"mobile thumb too big: {mthumb}"
+    assert len({t["bg"] for t in mthumb}) == 1, mthumb
+    step("mobile thumb actions compact + one color", str(mthumb))
     page.screenshot(path="screenshot-mobile-home-login.png")
     step("screenshot-mobile-home-login.png")
     page.set_viewport_size({"width": 1280, "height": 900})
@@ -538,6 +558,32 @@ with sync_playwright() as pw:
         "() => document.querySelector('#settings-out .claimlink').textContent")
     assert "#signin=" in signin_link, signin_link
     step("add-device sign-in link created", signin_link.split("#")[0])
+    # Sign-out wipes QR + balance + account state instantly, no refresh
+    # (Junes bugs: add-device QR and XLM balance survived sign-out).
+    assert page.locator("#settings-out .qr canvas").count() >= 1
+    assert any(c.isdigit() for c in page.text_content("#balance"))
+    page.click("#panel-settings [data-mirror='sign-out']")
+    page.wait_for_function(
+        "() => document.querySelector('#who').textContent"
+        ".includes('No account yet')", timeout=15_000)
+    page.wait_for_timeout(1200)  # outlive any balance count-up animation
+    assert page.text_content("#settings-out").strip() == ""
+    assert page.locator("#settings-out .qr canvas").count() == 0
+    assert page.text_content("#balance").strip() == "—", \
+        page.text_content("#balance")
+    assert page.text_content("#other-balances").strip() == ""
+    assert alice not in page.text_content("#home-greeting")
+    assert page.locator(".thumb-actions .thumb-btn:visible").count() == 0
+    step("sign-out wipes QR + balance + state, no refresh")
+    # Switch back from saved accounts restores the account + balance.
+    nav_click(page, "home")
+    page.click(f"#saved-accounts [data-switch='{alice}']")
+    wait_text(page, "#who", alice, timeout=30_000)
+    page.wait_for_function(
+        "() => /\\d/.test(document.querySelector('#balance').textContent)",
+        timeout=30_000)
+    step("switch back restores account + balance",
+         page.text_content("#balance").strip())
     ctx5 = browser.new_context(viewport={"width": 1280, "height": 900})
     fresh = ctx5.new_page()
     fresh.goto(signin_link, wait_until="networkidle")
@@ -711,6 +757,25 @@ with sync_playwright() as pw:
     status = mp.text_content("#username-status") or ""
     assert "pattern" not in status, status
     step("mobile username validation friendly + normalized", status[:60])
+    # Per-device limit: 5 usernames already created on this device,
+    # the 6th is rejected with a friendly message — and stays
+    # rejected after a reload (the list is persistent).
+    mp.evaluate("""() => localStorage.setItem('starflow-device-usernames',
+      JSON.stringify(['one_a','two_b','three_c','four_d','five_e']))""")
+    mp.fill("#username", "sixth_f")
+    mp.click("#create-account")
+    txt = wait_text(mp, "#onboard-out", "limit per device", timeout=15_000)
+    assert "already created 5 usernames" in txt, txt
+    assert mp.evaluate(
+        "() => JSON.parse(localStorage.getItem('starflow-me') || 'null')") is None
+    mp.reload(wait_until="networkidle")
+    mp.fill("#username", "sixth_f")
+    mp.click("#create-account")
+    wait_text(mp, "#onboard-out", "limit per device", timeout=15_000)
+    dev = mp.evaluate(
+        "() => JSON.parse(localStorage.getItem('starflow-device-usernames'))")
+    assert len(dev) == 5 and "sixth_f" not in dev, dev
+    step("6th username on device rejected + persistent", txt.strip()[:110])
     mctx.close()
 
     mob.screenshot(path="screenshot-mobile.png", full_page=True)

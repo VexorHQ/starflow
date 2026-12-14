@@ -165,6 +165,35 @@ function usernameError(u) {
     return "Usernames use lowercase letters, numbers and _ only — no spaces or symbols.";
   return "";
 }
+// One device may create at most 5 usernames. The list lives only in
+// this browser's localStorage (raw setItem, never profile-synced —
+// it is per-device by definition) and survives sign-outs and reloads.
+// Seeded from already-saved accounts so existing devices count what
+// they have. Signing in / importing an existing username is not
+// creation and is never blocked.
+const DEVICE_USERNAME_LIMIT = 5;
+function deviceUsernames() {
+  let list = lsGet("starflow-device-usernames", null);
+  if (!Array.isArray(list)) {
+    list = Object.keys(store.accounts);
+    localStorage.setItem("starflow-device-usernames", JSON.stringify(list));
+  }
+  return list.filter((u) => typeof u === "string");
+}
+function deviceLimitError(username) {
+  const list = deviceUsernames();
+  if (list.includes(username) || list.length < DEVICE_USERNAME_LIMIT) return "";
+  return `This device has already created ${DEVICE_USERNAME_LIMIT} usernames ` +
+    `(${list.map((u) => "@" + u).join(", ")}) — that's the limit per device. ` +
+    `Sign in with one of those instead; a new username needs a different device.`;
+}
+function recordDeviceUsername(username) {
+  const list = deviceUsernames();
+  if (!list.includes(username)) {
+    list.push(username);
+    localStorage.setItem("starflow-device-usernames", JSON.stringify(list));
+  }
+}
 // Stellar amounts: positive, at most 7 decimal places, sane ceiling.
 function validAmount(v) {
   const s = String(v ?? "").trim();
@@ -296,8 +325,10 @@ function skeleton(id, rows = 3) {
     () => `<div class="skeleton" aria-hidden="true"></div>`).join("");
 }
 let shownBalance = null;
+let balanceAnimGen = 0;
 function countUpBalance(target) {
   const el = $("balance");
+  const gen = ++balanceAnimGen;
   if (lsGet("starflow-hide-balance", false)) { el.textContent = "••••"; shownBalance = target; return; }
   if (reducedMotion || shownBalance === null || target === shownBalance) {
     el.textContent = fmt(target); shownBalance = target; return;
@@ -305,12 +336,23 @@ function countUpBalance(target) {
   const from = shownBalance, start = performance.now(), dur = 700;
   shownBalance = target;
   const tick = (t) => {
+    // A sign-out/switch mid-animation must not let the old balance
+    // paint itself back over the cleared display.
+    if (gen !== balanceAnimGen || !store.me) return;
     const k = Math.min(1, (t - start) / dur);
     const eased = 1 - Math.pow(1 - k, 3);
     el.textContent = fmt(from + (target - from) * eased);
     if (k < 1) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+function clearBalanceDisplay() {
+  balanceAnimGen++;
+  shownBalance = null;
+  $("balance").textContent = "—";
+  $("other-balances").textContent = "";
+  document.querySelectorAll("[data-asset-bal]").forEach((el) => el.textContent = "—");
+  if ($("settings-total")) $("settings-total").textContent = "—";
 }
 function renderAccount() {
   const me = store.me;
@@ -324,8 +366,7 @@ function renderAccount() {
   } else {
     $("who").textContent = "No account yet — pick a username to begin.";
     $("addr").textContent = "";
-    $("balance").textContent = "—";
-    $("other-balances").textContent = "";
+    clearBalanceDisplay();
     $("onboard").classList.remove("hidden");
     $("onboard-form").classList.remove("hidden");
     $("create-account").classList.remove("hidden");
@@ -376,12 +417,30 @@ function restoreSettings(username) {
   localStorage.setItem("starflow-sync-meta",
     JSON.stringify(snap?.meta || {}));
 }
+// Sign-out / switch must leave nothing of the old account on screen
+// without a refresh: balances, every module output (several hold QR
+// codes and secret claim/sign-in links), history, analytics, toast.
+function wipeAccountUI() {
+  clearBalanceDisplay();
+  document.querySelectorAll(".out").forEach((el) => { el.innerHTML = ""; });
+  for (const id of ["history-list", "analytics-body", "reputation-body",
+      "creator-analytics", "attention", "username-status",
+      "claim-username-status"])
+    if ($(id)) $(id).innerHTML = "";
+  historyRows = [];
+  claimSecret = null;
+  const toastEl = document.querySelector(".toast");
+  if (toastEl) toastEl.classList.remove("show");
+  clearTimeout(toastTimer);
+}
 function switchToAccount(account) {
   const gen = ++switchGen;
   switchChain = switchChain.then(async () => {
     settingsReady = false;
-    if (store.me?.username !== account?.username)
+    if (store.me?.username !== account?.username) {
       snapshotSettings(store.me?.username);
+      if (store.me) wipeAccountUI();
+    }
     store.me = account;
     restoreSettings(account?.username);
     renderAccount(); renderAllLists(); refreshBalance();
@@ -476,11 +535,10 @@ $("analytics-copy").addEventListener("click", async (ev) => {
   setTimeout(() => { ev.target.textContent = "Copy summary"; }, 2000);
 });
 $("sign-out").addEventListener("click", async () => {
+  wipeAccountUI(); // QR/links/balance gone instantly, before the switch settles
   await switchToAccount(null); // saved accounts stay for switch-back
-  for (const id of ["onboard-out", "history-list", "analytics-body",
-      "reputation-body", "creator-analytics"])
-    if ($(id)) $(id).innerHTML = "";
-  historyRows = [];
+  wipeAccountUI();
+  renderAccount();
 });
 $("switch-account").addEventListener("click", () => {
   $("onboard").classList.remove("hidden");
@@ -502,6 +560,10 @@ for (const [inputId, statusId] of [["username", "username-status"],
     if (!name) { el.textContent = ""; return; }
     if (!validUsername(name)) {
       el.textContent = "3–20 letters, numbers or underscores.";
+      el.dataset.state = "bad"; return;
+    }
+    if (deviceLimitError(name)) {
+      el.textContent = `This device already created ${DEVICE_USERNAME_LIMIT} usernames — the per-device limit.`;
       el.dataset.state = "bad"; return;
     }
     el.textContent = "Checking the registry…"; el.dataset.state = "";
@@ -749,6 +811,7 @@ document.querySelectorAll("[data-goto]").forEach((btn) =>
 $("create-account").addEventListener("click", async (ev) => {
   const username = normUser($("username").value);
   if (usernameError(username)) return out("onboard-out", usernameError(username), false);
+  if (deviceLimitError(username)) return out("onboard-out", deviceLimitError(username), false);
   ev.target.disabled = true;
   try {
     if (await resolveUsername(username)) {
@@ -764,6 +827,7 @@ $("create-account").addEventListener("click", async (ev) => {
     const onboardHash = await onboardSponsored(kp, 100);
     out("onboard-out", "Registering your username on-chain…");
     const reg = await registerUsername(username, kp);
+    recordDeviceUsername(username);
     await adoptAccount(username, kp);
     localStorage.removeItem("starflow-pending-create");
     out("onboard-out",
@@ -798,6 +862,9 @@ $("claim-btn").addEventListener("click", async (ev) => {
     if (takenBy && takenBy !== kp.publicKey()) {
       return out("claim-out", `@${username} is already registered on-chain. Pick another.`, false);
     }
+    if (!takenBy && deviceLimitError(username)) {
+      return out("claim-out", deviceLimitError(username), false);
+    }
     const pre = await horizon.claimableBalances().claimant(kp.publicKey()).limit(50).call()
       .catch(() => null);
     if (pre && !pre.records.length)
@@ -807,6 +874,7 @@ $("claim-btn").addEventListener("click", async (ev) => {
     if (!takenBy) {
       out("claim-out", "Registering your username on-chain…");
       await registerUsername(username, kp);
+      recordDeviceUsername(username);
     }
     const page = await horizon.claimableBalances().claimant(kp.publicKey()).limit(50).call();
     const nowSec = Math.floor(Date.now() / 1000);
@@ -2452,7 +2520,8 @@ function renderAllLists() {
   renderTiers();
   renderSubs();
   const cfg = splitConfig();
-  if (cfg) { $("split-to").value = cfg.to; $("split-pct").value = cfg.pct; }
+  $("split-to").value = cfg?.to || "";
+  $("split-pct").value = cfg?.pct || "";
 }
 
 // Landing links: #claim=SECRET&for=user · #request=user&amount=&note=
@@ -2527,6 +2596,7 @@ function renderSettingsScheduler(msg) {
   const head = $("settings-scheduler"), next = $("settings-sched-next");
   if (!head || !next) return;
   if (msg) head.textContent = "Scheduler: " + msg;
+  else if (!store.me) head.textContent = "Scheduler: sign in to arm schedules";
   const jobs = [
     ...lsArray("starflow-recurring").map((r) => ["Recurring payment", r.nextDue]),
     ...lsArray("starflow-payroll-schedules").map((r) => ["Payroll schedule", r.nextDue]),

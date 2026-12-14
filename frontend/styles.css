@@ -1282,3 +1282,30 @@ html[data-theme="dark"] .thumb-ico{background:rgba(240,176,74,.16)}
 .account.hero>div.thumb-actions{display:grid}
 .thumb-btn .thumb-label{color:var(--ink)}
 .thumb-btn.primary .thumb-label{color:#3a2408}
+
+/* Quick actions: one uniform creamy style for all three, compact.
+   Receive is not a different color — hover/active carry the accent. */
+.thumb-actions{gap:8px}
+.thumb-btn,.thumb-btn.primary{flex-direction:row;gap:7px;min-height:48px;
+  padding:8px 6px;border-radius:14px;font-size:.9rem;
+  background:var(--ivory);color:var(--ink);
+  border:1.5px solid var(--line-2);
+  box-shadow:0 4px 12px rgba(146,104,52,.08),inset 0 1px 0 rgba(255,255,255,.9)}
+.thumb-btn .thumb-ico,.thumb-btn.primary .thumb-ico{width:26px;height:26px;
+  background:var(--amber-soft);color:var(--amber)}
+.thumb-btn .thumb-label,.thumb-btn.primary .thumb-label{color:var(--ink)}
+.thumb-btn:hover,.thumb-btn.primary:hover{background:var(--amber-soft);
+  border-color:rgba(201,122,18,.55)}
+.thumb-btn:active,.thumb-btn.primary:active{background:var(--amber-soft);
+  transform:scale(.97)}
+html[data-theme="dark"] .thumb-btn,
+html[data-theme="dark"] .thumb-btn.primary{background:var(--ivory)}
+html[data-theme="dark"] .thumb-btn .thumb-ico,
+html[data-theme="dark"] .thumb-btn.primary .thumb-ico{
+  background:rgba(240,176,74,.16);color:var(--amber)}
+@media (max-width:860px){
+  .thumb-actions{gap:7px}
+  .thumb-btn,.thumb-btn.primary{min-height:50px;border-radius:14px;
+    font-size:.85rem;flex-direction:column;gap:2px;padding:6px 4px}
+  .thumb-btn .thumb-ico,.thumb-btn.primary .thumb-ico{width:22px;height:22px}
+}
