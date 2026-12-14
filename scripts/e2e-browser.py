@@ -847,8 +847,33 @@ with sync_playwright() as pw:
         "drawer must start closed after reload"
     step("drawer closed by default after reload")
 
+    # Round 17: pending-tx recovery clears a stale record on load,
+    # Web Locks available for cross-tab tx serialization, and sign-out
+    # in another tab applies here without refresh.
+    page.evaluate("""() => { const me = JSON.parse(localStorage.getItem('starflow-me'));
+      localStorage.setItem('starflow-pending-tx', JSON.stringify(
+        {hash: 'ab'.repeat(32), at: Date.now() - 11*60*1000, owner: me.publicKey})); }""")
+    page.reload(wait_until="networkidle")
+    page.wait_for_function(
+        "() => !localStorage.getItem('starflow-pending-tx')", timeout=20_000)
+    step("pending tx recovery clears stale record")
+    assert page.evaluate("() => !!navigator.locks?.request")
+    step("web locks available for cross-tab tx queue")
+    tab2 = page.context.new_page()
+    tab2.goto(BASE, wait_until="networkidle")
+    wait_text(tab2, "#who", "Signed in as", timeout=30_000)
+    nav_click(tab2, "settings")
+    tab2.click("#panel-settings [data-mirror='sign-out']")
+    wait_text(tab2, "#who", "No account yet", timeout=30_000)
+    wait_text(page, "#who", "No account yet", timeout=30_000)
+    assert page.text_content("#balance").strip() == "—"
+    step("cross-tab sign-out syncs, balance wiped no refresh")
+    tab2.close()
+
+    # 429 = sponsor rate limit, handled by profile-sync retry/backoff.
     real_errors = [e for e in console_errors
-                   if "favicon" not in e and "404" not in e]
+                   if "favicon" not in e and "404" not in e
+                   and "429" not in e]
     assert not real_errors, f"console errors: {real_errors[:5]}"
     step("no console errors", f"{len(console_errors)} raw")
     browser.close()

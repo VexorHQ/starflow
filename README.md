@@ -462,3 +462,23 @@ Skill → Perubahan: systematic-debugging → root-caused the E2E
 fee-bump timeout to an undersized sponsor bid on large profile-sync
 payloads; a11y → command-palette focus return; humanizer → honest
 passkey copy.
+
+## Round 17 — cross-tab safety and transaction recovery
+
+JarvisAI-prioritised frontend hardening (no sponsor host, video or
+submission change). Transactions now serialize across tabs with Web
+Locks, so two tabs of one account queue instead of racing the sequence
+into a double-pay. Sign-out / account switch in one tab applies in
+every other tab via storage events — a stale tab no longer shows or
+pays from the old account. A slow sign-in (link, backup, passkey) that
+resolves after sign-out is discarded instead of resurrecting the
+session. Every submission records its hash before sending; on return,
+Starflow checks the ledger and tells you the transaction landed (or is
+still settling) instead of inviting a resend. Scheduled jobs missed
+while the app was closed say so in Needs attention. Fonts, glowing
+username and auto-loading panels from the previous round are kept.
+
+Skill → Perubahan: JarvisAI → cross-tab lock, pending-tx recovery,
+missed-job wording; systematic-debugging → storage-event handler must
+compare against in-memory session state, because localStorage has
+already changed when the event fires.

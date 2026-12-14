@@ -151,7 +151,10 @@ export function attentionItems({ claims = [], recurring = [],
   }
   const due = (list, panel, label) => { for (const r of list || [])
     if (r.nextDue && r.nextDue <= now) items.push({ panel, tone: "warn", at: r.nextDue,
-      title: label(r), detail: "Due now — runs while Starflow is open, or run it yourself." }); };
+      title: label(r),
+      detail: now - r.nextDue > 3600000
+        ? "Missed while Starflow was closed — it runs now that you are back, or run it yourself."
+        : "Due now — runs while Starflow is open, or run it yourself." }); };
   due(recurring, "pay", (r) => `Recurring ${r.amount} XLM to @${r.to}`);
   due(payrollSchedules, "payroll", (r) => `Payroll “${r.name}” (${(r.entries || []).length} people)`);
   due(subscriptions, "creator", (r) => `Subscription @${r.to} · ${r.tier}`);

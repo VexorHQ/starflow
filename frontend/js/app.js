@@ -356,6 +356,7 @@ function clearBalanceDisplay() {
 }
 function renderAccount() {
   const me = store.me;
+  currentUsername = me?.username || null;
   $("account-card").classList.toggle("signed-in", !!me);
   $("avatar").textContent = me ? me.username[0].toUpperCase() : "✦";
   if (me) {
@@ -401,6 +402,10 @@ function renderAccount() {
 // schedules from the new account's balance. Scheduler stays frozen
 // until the incoming profile has loaded.
 let settingsReady = false;
+// Bumped on sign-out: a slow sign-in (link/backup/passkey) that resolves
+// after the user signed out must not resurrect the old session.
+let authGen = 0;
+let currentUsername = null; // localStorage already changed when storage event fires
 let switchChain = Promise.resolve();
 let switchGen = 0;
 function snapshotSettings(username) {
@@ -549,6 +554,7 @@ $("analytics-copy").addEventListener("click", async (ev) => {
   setTimeout(() => { ev.target.textContent = "Copy summary"; }, 2000);
 });
 $("sign-out").addEventListener("click", async () => {
+  authGen++;
   wipeAccountUI(); // QR/links/balance gone instantly, before the switch settles
   await switchToAccount(null); // saved accounts stay for switch-back
   wipeAccountUI();
@@ -642,9 +648,49 @@ async function usernameOf(address) {
 // into tx_bad_seq.
 let txChain = Promise.resolve();
 function withTxLock(fn) {
-  const run = txChain.then(fn, fn);
+  const run = txChain.then(async () => {
+    // Web Locks serialize across tabs too: two tabs of the same account
+    // queue instead of racing the sequence into a double-pay / bad_seq.
+    if (navigator.locks?.request)
+      return navigator.locks.request("starflow-tx", fn);
+    return fn();
+  }, async () => {
+    if (navigator.locks?.request)
+      return navigator.locks.request("starflow-tx", fn);
+    return fn();
+  });
   txChain = run.then(() => {}, () => {});
   return run;
+}
+// Pending-transaction recovery: record the hash before submitting so a
+// refresh / closed tab mid-flight can check the ledger on return
+// instead of the user resending a payment that already landed.
+function recordPendingTx(tx) {
+  try {
+    localStorage.setItem("starflow-pending-tx", JSON.stringify({
+      hash: tx.hash().toString("hex"), at: Date.now(),
+      owner: store.me?.publicKey || null }));
+  } catch {}
+}
+function clearPendingTx(hash) {
+  try {
+    const cur = lsGet("starflow-pending-tx", null);
+    if (!cur || !hash || cur.hash === hash)
+      localStorage.removeItem("starflow-pending-tx");
+  } catch {}
+}
+async function checkPendingTx() {
+  const cur = lsGet("starflow-pending-tx", null);
+  if (!cur?.hash || !store.me || cur.owner !== store.me.publicKey) return;
+  try {
+    await horizon.transactions().transaction(cur.hash).call();
+    clearPendingTx(cur.hash);
+    toast("Recovered: your last transaction landed on-chain — no need to resend.");
+    refreshBalance();
+  } catch {
+    if (Date.now() - (cur.at || 0) > 10 * 60 * 1000) clearPendingTx(cur.hash);
+    else toast("A transaction is still settling — check History before sending again.");
+  }
 }
 
 // Invoke a contract, signed by kp, fees paid by the sponsor fee-bump.
@@ -678,23 +724,28 @@ async function invokeContractInner(contractId, fn, args, kp) {
 // transaction landed. On a gateway/timeout error, poll the tx hash
 // first; only resubmit when it truly never arrived.
 async function submitHorizon(tx) {
+  recordPendingTx(tx);
   try {
     const res = await horizon.submitTransaction(tx);
+    clearPendingTx(res.hash);
     return res.hash;
   } catch (e) {
     // A 400 with no result_codes means the proxy/upstream gave up, not
     // that the ledger rejected us — the tx may still have landed.
     const codes = e.response?.data?.extras?.result_codes;
-    if (codes || !/400|504|502|timeout|gateway|abort/i.test(e.message || "")) throw e;
+    if (codes) { clearPendingTx(tx.hash().toString("hex")); throw e; }
+    if (!/400|504|502|timeout|gateway|abort/i.test(e.message || "")) throw e;
     const hash = tx.hash().toString("hex");
     for (let i = 0; i < 6; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       try {
         await horizon.transactions().transaction(hash).call();
+        clearPendingTx(hash);
         return hash;
       } catch { /* not landed yet */ }
     }
     const res = await horizon.submitTransaction(tx);
+    clearPendingTx(res.hash);
     return res.hash;
   }
 }
@@ -703,6 +754,7 @@ async function submitHorizon(tx) {
 // fee-bump (sponsor pays) and submits. Falls back to direct submission
 // when the sponsor service is not reachable (static hosting).
 async function submitFeeBumped(tx) {
+  recordPendingTx(tx);
   try {
     const r = await fetch("/api/feebump", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -713,12 +765,14 @@ async function submitFeeBumped(tx) {
     const data = await r.json().catch(() => ({}));
     if (!r.ok || data.error) throw new Error(data.error || "fee-bump failed");
     if (!data.hash) throw new Error("network: sponsor gave no hash");
+    clearPendingTx(tx.hash().toString("hex"));
     return data.hash;
   } catch (e) {
     if (!/fetch|network|abort|timeout|json|pattern/i.test(e.message || "")) throw e;
     const hash = tx.hash().toString("hex");
     for (let i = 0; i < 4; i++) {
-      try { await horizon.transactions().transaction(hash).call(); return hash; }
+      try { await horizon.transactions().transaction(hash).call();
+        clearPendingTx(hash); return hash; }
       catch { await new Promise((r) => setTimeout(r, 3000)); }
     }
     return await submitHorizon(tx);
@@ -2466,11 +2520,15 @@ function preloadAccountData() {
 // address bar on arrival). The backup file is the offline twin. Both
 // beat copying a 56-character secret by hand; both are still bearer
 // credentials, so the copy says so plainly. Testnet demo honesty.
-async function adoptSignedIn(me, note) {
+async function adoptSignedIn(me, note, gen = authGen) {
+  if (gen !== authGen) return false; // signed out while verifying
   const accounts = store.accounts; accounts[me.username] = me;
   store.accounts = accounts;
   await switchToAccount(me);
+  if (gen !== authGen) return false;
   toast(note);
+  checkPendingTx();
+  return true;
 }
 $("receive-link").addEventListener("click", () => {
   if (!store.me) return;
@@ -2543,6 +2601,7 @@ $("backup-file").addEventListener("change", async (ev) => {
     const kp = StellarSdk.Keypair.fromSecret(data.secret);
     if (!validUsername(data.username) || kp.publicKey() !== data.publicKey)
       throw new Error("That file is not a Starflow backup.");
+    const gen = authGen;
     if (await resolveUsername(data.username) !== data.publicKey)
       throw new Error("That backup's username is not registered to its key on-chain.");
     await adoptSignedIn({ username: data.username, publicKey: data.publicKey,
@@ -2602,6 +2661,7 @@ function handleLandingHash() {
   if (signin) {
     history.replaceState(null, "", location.pathname + location.search);
     (async () => {
+      const gen = authGen;
       try {
         const kp = StellarSdk.Keypair.fromSecret(signin[1]);
         const name = signin[2].toLowerCase();
@@ -2610,7 +2670,7 @@ function handleLandingHash() {
           throw new Error("mismatch");
         await adoptSignedIn({ username: name,
           publicKey: kp.publicKey(), secret: signin[1] },
-          `Signed in as @${name}`);
+          `Signed in as @${name}`, gen);
       } catch { out("onboard-out", "That sign-in link is damaged or does not match the on-chain username.", false); }
     })();
   }
@@ -2713,11 +2773,12 @@ function refreshPasskeyButton() {
   if (b) b.style.display = hasPasskeyVault() ? "" : "none";
 }
 $("passkey-unlock")?.addEventListener("click", async () => {
+  const gen = authGen;
   try {
     const me = await unlockPasskeyVault();
     const kp = StellarSdk.Keypair.fromSecret(me.secret);
     if (kp.publicKey() !== me.publicKey) throw new Error("Vault is damaged.");
-    await adoptSignedIn(me, `Welcome back, @${me.username} — unlocked with passkey`);
+    await adoptSignedIn(me, `Welcome back, @${me.username} — unlocked with passkey`, gen);
     out("onboard-out", `Welcome back, @${esc(me.username)}. ` +
       "Unlocked with your passkey; settings reload from on-chain.");
   } catch (e) { outErr("onboard-out", e); }
@@ -2739,6 +2800,22 @@ if ("serviceWorker" in navigator) {
 }
 window.addEventListener("focus", () => schedulerTick("focus"));
 
+// Cross-tab session sync: sign-out / switch in another tab applies here
+// too — a stale tab must not keep showing (or paying from) the old
+// account. Storage events only fire in other tabs, so no loop.
+window.addEventListener("storage", (e) => {
+  if (e.key !== "starflow-me") return;
+  let next = null;
+  try { next = e.newValue ? JSON.parse(e.newValue) : null; } catch {}
+  if ((next?.username || null) === currentUsername) return;
+  authGen++;
+  snapshotSettings(currentUsername);
+  if (!next) wipeAccountUI();
+  switchToAccount(next).then(() => {
+    if (!next) { wipeAccountUI(); renderAccount(); }
+    toast(next ? `Signed in as @${next.username} (other tab)` : "Signed out (other tab)");
+  });
+});
 (async () => {
   renderAllLists();
   moveNavIndicator();
@@ -2748,7 +2825,7 @@ window.addEventListener("focus", () => schedulerTick("focus"));
   await Promise.allSettled([refreshBalance(),
     store.me ? loadProfile() : Promise.resolve()]);
   settingsReady = true;
-  if (store.me) { preloadAccountData(); schedulerTick("load"); }
+  if (store.me) { preloadAccountData(); schedulerTick("load"); checkPendingTx(); }
   else schedStatus("sign in to arm schedules");
 })();
 // Settings contract copy buttons.
