@@ -488,7 +488,7 @@ with sync_playwright() as pw:
          f"{greet.strip()} h={heights} bg={bgs[0]}")
     # Toast (welcome popup) auto-hides and can be dismissed.
     page.evaluate("() => document.querySelector('.toast')?.remove()")
-    page.click("#panel-home .thumb-btn.primary")
+    page.click("#receive-link")
     page.wait_for_selector("#receive-out .linkbox button", timeout=15_000)
     page.click("#receive-out .linkbox button")
     page.wait_for_selector(".toast.show", timeout=15_000)
@@ -628,6 +628,20 @@ with sync_playwright() as pw:
     fresh.select_option("#pay-expiry", "60")
     fresh.click("#pay-send")
     fresh.wait_for_selector("#review-sheet[open]", timeout=15_000)
+    # Round 19: Pay is disabled while its review is open (no second
+    # review / double-send), hero rebuilt, JarvisAI palette applied.
+    assert fresh.evaluate(
+        "() => document.getElementById('pay-send').disabled")
+    hero = fresh.evaluate("""() => ({top: !!document.querySelector('.hero-top'),
+      bal: !!document.querySelector('.hero-balance'),
+      cream: getComputedStyle(document.documentElement)
+        .getPropertyValue('--cream').trim(),
+      btns: [...document.querySelectorAll('.thumb-btn')].map(
+        b => Math.round(b.getBoundingClientRect().height))})""")
+    assert hero["top"] and hero["bal"], hero
+    assert hero["cream"] == "#f7f3ea", hero
+    assert len(set(hero["btns"])) == 1 and hero["btns"][0] <= 54, hero
+    step("pay disabled during review + hero rebuilt + palette", str(hero))
     fresh.click("#review-confirm")
     try:
         wait_text(fresh, "#pay-out", "claim link", timeout=90_000)

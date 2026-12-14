@@ -10,6 +10,25 @@ const StellarSdk = window.StellarSdk;
 // at Horizon / Soroban RPC directly.
 const horizon = new StellarSdk.Horizon.Server(HORIZON, { allowHttp: location.protocol === "http:", timeout: 30000 });
 const rpcServer = new StellarSdk.rpc.Server(RPC_URL, { allowHttp: location.protocol === "http:", timeout: 30000 });
+// Backend resilience without hosting (JarvisAI): retry only SAFE reads
+// (balance/history/analytics) on transient failures with bounded
+// backoff + jitter. Writes are never auto-retried here — an unknown
+// submit outcome goes to pending-tx hash recovery instead of a
+// duplicate send. 4xx (except 429) is a real answer, not retried.
+async function retryRead(fn, tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try { return await fn(); } catch (e) {
+      last = e;
+      const status = e?.response?.status || e?.status || 0;
+      const transient = !status || status === 429 || status >= 500;
+      if (!transient || i === tries - 1) throw e;
+      await new Promise((r) => setTimeout(r,
+        Math.min(4000, 500 * 2 ** i) + Math.random() * 300));
+    }
+  }
+  throw last;
+}
 // Settings that live on-chain in the Starflow profile contract.
 // localStorage is only a cache; every write below is mirrored to the
 // contract (debounced, owner-authorized) and reloaded from it on sign-in,
@@ -348,6 +367,12 @@ function reviewTransaction({ title, rows, note, confirmLabel = "Confirm & sign" 
     $("review-cancel").focus();
   });
 }
+// A review is only valid for the account that opened it: if the
+// session switched/signed out (e.g. in another tab) or went offline
+// while the sheet was open, confirming must not sign as someone else.
+function reviewStillValid(signerPub) {
+  return !!signerPub && store.me?.publicKey === signerPub && navigator.onLine;
+}
 function skeleton(id, rows = 3) {
   const el = $(id);
   if (el) el.innerHTML = Array.from({ length: rows },
@@ -512,7 +537,7 @@ async function refreshBalance() {
   if (!store.me) return;
   const pub = store.me.publicKey;
   try {
-    const acct = await horizon.loadAccount(pub);
+    const acct = await retryRead(() => horizon.loadAccount(pub));
     if (store.me?.publicKey !== pub) return; // switched mid-flight
     const native = acct.balances.find((b) => b.asset_type === "native");
     countUpBalance(native ? Number(native.balance) : 0);
@@ -542,7 +567,9 @@ async function refreshBalance() {
     renderSessionStatus("ok");
   } catch {
     if (store.me?.publicKey === pub) {
-      $("balance").textContent = "—";
+      // A failed fetch must not erase a balance we already showed;
+      // the session pill marks it stale instead.
+      if (shownBalance === null) $("balance").textContent = "—";
       renderSessionStatus("bad",
         "Could not reach Stellar testnet — check your connection, then Reconnect.");
     }
@@ -1284,21 +1311,28 @@ $("pay-send").addEventListener("click", async (ev) => {
   if (!navigator.onLine) return out("pay-out",
     "You are offline. Reconnect before signing — nothing was sent.", false);
   const expirySel = $("pay-expiry");
+  const note = $("pay-note").value.trim();
+  const expiry = Number(expirySel?.value || 0);
+  const signerPub = store.me?.publicKey;
+  ev.target.disabled = true; // no second review / double-send
   const ok = await reviewTransaction({
     title: `Send ${fmt(amount)} XLM to @${to}?`,
     rows: [["Recipient", "@" + to], ["Amount", fmt(amount) + " XLM"],
       ["Network", "Stellar testnet (demo funds)"],
-      ["Note", $("pay-note").value.trim() || "—"],
+      ["Note", note || "—"],
       ["If unregistered", "Claim link · expires " +
         (expirySel?.selectedOptions?.[0]?.textContent || "in 7 days")]],
     note: "If @"+to+" already has Starflow, this lands in their account. " +
       "Otherwise it waits in a claimable balance behind your link. " +
       "Testnet transactions cannot be undone.",
   });
-  if (!ok) return out("pay-out", "Cancelled — nothing was sent.");
-  ev.target.disabled = true;
+  if (!ok) { ev.target.disabled = false;
+    return out("pay-out", "Cancelled — nothing was sent."); }
+  if (!reviewStillValid(signerPub)) { ev.target.disabled = false;
+    return out("pay-out",
+      "Account or connection changed while reviewing — nothing was sent. Review again.", false); }
   try {
-    const { hash, link } = await sendPay(to, amount, Number($("pay-expiry")?.value || 0), $("pay-note").value.trim());
+    const { hash, link } = await sendPay(to, amount, expiry, note);
     out("pay-out",
       `Sent ${fmt(amount)} XLM to @${to}. <a href="${explorerTx(hash)}" target="_blank">View transaction</a>` +
       (link ? `<br>@${to} has no account yet — send them this claim link:` +
@@ -1411,19 +1445,23 @@ $("request-pay-btn").addEventListener("click", async (ev) => {
     if (isSelf(to)) throw new Error("This is your own pay link — share it, don't pay it.");
     if (!navigator.onLine) throw new Error(
       "You are offline. Reconnect before signing — nothing was sent.");
+    const signerPub = store.me?.publicKey;
+    const payerNote = $("request-pay-note").value.trim();
     const okReq = await reviewTransaction({
       title: `Pay ${fmt(amount)} XLM to @${to}?`,
       rows: [["Recipient", "@" + to], ["Amount", fmt(amount) + " XLM"],
         ["Network", "Stellar testnet (demo funds)"],
-        ["Note", $("request-pay-note").value.trim() || note || "—"]],
+        ["Note", payerNote || note || "—"]],
       note: "This pays the request link you opened. " +
         "Testnet transactions cannot be undone.",
     });
     if (!okReq) { ev.target.disabled = false;
       return out("request-pay-out", "Cancelled — nothing was sent."); }
+    if (!reviewStillValid(signerPub)) { ev.target.disabled = false;
+      return out("request-pay-out",
+        "Account or connection changed while reviewing — nothing was sent. Review again.", false); }
     const dest = await resolveUsername(to);
     if (!dest) throw new Error(`@${to} is not registered on-chain.`);
-    const payerNote = $("request-pay-note").value.trim();
     const res = await buildAndSubmit([StellarSdk.Operation.payment({
       destination: dest, asset: StellarSdk.Asset.native(), amount: String(amount),
     })], myKeypair(), payerNote || note || null);
@@ -1941,6 +1979,7 @@ $("tip-send").addEventListener("click", async (ev) => {
   try {
     if (!navigator.onLine) throw new Error(
       "You are offline. Reconnect before signing — nothing was sent.");
+    const signerPub = store.me?.publicKey;
     const okTip = await reviewTransaction({
       title: `Tip @${to} in ${destCode}?`,
       rows: [["Creator", "@" + to], ["You send", fmt(amount) + " XLM"],
@@ -1952,6 +1991,9 @@ $("tip-send").addEventListener("click", async (ev) => {
     });
     if (!okTip) { ev.target.disabled = false;
       return out("tip-out", "Cancelled — nothing was sent."); }
+    if (!reviewStillValid(signerPub)) { ev.target.disabled = false;
+      return out("tip-out",
+        "Account or connection changed while reviewing — nothing was sent. Review again.", false); }
     const dest = await resolveUsername(to);
     if (!dest) return out("tip-out", `@${to} is not registered yet.`, false);
     const destAsset = ASSETS[destCode] || StellarSdk.Asset.native();
@@ -2281,8 +2323,8 @@ $("creator-analytics-load").addEventListener("click", loadCreatorAnalytics);
 // contracts directly. No browser-local log is involved, so the score is
 // identical in any browser and anyone can recompute it.
 async function fetchOperations(limit = 200, pub = store.me.publicKey) {
-  const page = await horizon.operations().forAccount(pub)
-    .order("desc").limit(limit).call();
+  const page = await retryRead(() => horizon.operations().forAccount(pub)
+    .order("desc").limit(limit).call());
   return page.records;
 }
 async function escrowStats(me = store.me.publicKey) {
@@ -2383,8 +2425,8 @@ async function loadAnalytics() {
   try {
     // Operations (not just payments) so claim-link funding and path
     // payments count on the side they actually left/entered.
-    const opsPage = await horizon.operations().forAccount(store.me.publicKey)
-      .order("desc").limit(50).call();
+    const opsPage = await retryRead(() => horizon.operations()
+      .forAccount(store.me.publicKey).order("desc").limit(50).call());
     let inXlm = 0, outXlm = 0, inFlow = 0, outFlow = 0, inUsdc = 0, outUsdc = 0;
     const flowRows = [];
     const add = (dir, code, amt, at) => {
@@ -2506,7 +2548,7 @@ async function loadHistory() {
   skeleton("history-list", 4);
   if (!store.me) return out("history-out", "Create your account first.", false);
   try {
-    const page = await horizon.payments().forAccount(store.me.publicKey).order("desc").limit(50).call();
+    const page = await retryRead(() => horizon.payments().forAccount(store.me.publicKey).order("desc").limit(50).call());
     // Resolve every counterparty name in parallel first; the render
     // loop below then hits only the cache.
     await Promise.all([...new Set(page.records.flatMap((r) =>

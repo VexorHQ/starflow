@@ -1555,3 +1555,213 @@ nav.tabs button[aria-selected="true"] .ico{background:var(--amber);color:#fff8ec
 @media (prefers-reduced-motion:reduce){
   .btn,.card,.thumb-btn,nav.tabs button{transition:none}
 }
+
+/* ============================================================
+   Round 19 — palette (JarvisAI) + Home hero REBUILT wholesale
+   (Junes: jangan tambal, bangun ulang bagiannya).
+   Creamy modern alive, light + dark, compact, small type.
+   Fraunces display, Plus Jakarta body/balance, Plex Mono
+   labels/addresses, Fraunces-italic glowing username.
+   ============================================================ */
+:root{
+  --cream:#f7f3ea;--cream-2:#fbf7ee;--ivory:#fffcf5;--raised:#f0e8d9;
+  --milk:rgba(255,252,245,.86);--milk-strong:rgba(255,252,245,.97);
+  --ink:#2b211a;--ink-2:#5d5045;--muted:#74685c;
+  --amber:#b86a13;--amber-2:#d88a2d;--amber-soft:#f6e5c9;
+  --primary:#a95708;--good:#286746;--warn:#82500e;--bad:#a33d31;
+  --line:rgb(216 205 187/.65);--line-2:#d8cdbb;
+  --r-xl:22px;--r-lg:18px;--r-md:13px;
+  --shadow:0 14px 36px rgb(90 58 20/.10),0 2px 8px rgb(90 58 20/.06);
+  --shadow-lift:0 20px 48px rgb(90 58 20/.16),0 4px 12px rgb(90 58 20/.08);
+  --ease:cubic-bezier(.22,1,.36,1);--dur:180ms;--dur-sheet:220ms;
+}
+html[data-theme="dark"]{
+  --cream:#191511;--cream-2:#1f1913;--ivory:#231d17;--raised:#30271e;
+  --milk:rgba(35,29,23,.88);--milk-strong:rgba(35,29,23,.97);
+  --ink:#f6efe3;--ink-2:#c8b9a6;--muted:#a99a88;
+  --amber:#f0ae4d;--amber-2:#f2b449;--amber-soft:#3d2c18;
+  --primary:#eba63f;--good:#83c99a;--warn:#f0bd62;--bad:#f28f7e;
+  --line:rgb(73 59 44/.7);--line-2:#493b2c;
+  --shadow:0 14px 36px rgb(0 0 0/.35),0 2px 8px rgb(0 0 0/.25);
+  --shadow-lift:0 20px 48px rgb(0 0 0/.45),0 4px 12px rgb(0 0 0/.3);
+}
+body{background:
+  radial-gradient(820px 400px at 88% -12%,rgb(216 138 45/.18),transparent 60%),
+  radial-gradient(640px 420px at -12% 34%,rgb(184 106 19/.08),transparent 55%),
+  linear-gradient(165deg,var(--cream-2),var(--cream) 58%,var(--raised));
+  background-repeat:no-repeat}
+html[data-theme="dark"] body{background:
+  radial-gradient(820px 400px at 88% -12%,rgb(242 180 73/.12),transparent 60%),
+  radial-gradient(640px 420px at -12% 34%,rgb(240 174 77/.06),transparent 55%),
+  linear-gradient(165deg,var(--cream-2),var(--cream) 60%,#14100c);
+  background-repeat:no-repeat}
+/* Type scale per section — nothing oversized */
+.page-head h1{font:560 clamp(1.3rem,3.2vw,1.5rem)/1.22 var(--serif)}
+.panel h2{font:560 1.38rem/1.25 var(--serif)}
+.panel h3{font-size:.98rem;font-weight:760}
+.tagline,.lede{font-size:.92rem}
+.username{color:#a95708;
+  text-shadow:0 0 1px rgb(216 138 45/.9),0 0 12px rgb(216 138 45/.45),0 0 28px rgb(216 138 45/.3)}
+html[data-theme="dark"] .username{color:#f2b449;
+  text-shadow:0 0 1px rgb(242 180 73/.95),0 0 14px rgb(242 180 73/.55),0 0 32px rgb(242 180 73/.38)}
+.btn{background:var(--primary);border-color:var(--primary);color:#fff8ec;
+  transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease),filter var(--dur)}
+html[data-theme="dark"] .btn{color:#2a1c0d}
+.btn.secondary{background:var(--ivory);color:var(--ink);border-color:var(--line-2)}
+.btn.ghost{background:transparent;color:var(--ink-2);border-color:var(--line-2)}
+/* ---- Hero rebuilt: identity row, balance block, actions ---- */
+.account.hero{display:flex;flex-direction:column;align-items:stretch;gap:14px;
+  padding:20px;background:
+  radial-gradient(420px 200px at 92% -30%,rgb(216 138 45/.22),transparent 65%),
+  linear-gradient(150deg,var(--ivory),color-mix(in srgb,var(--amber-soft) 45%,var(--ivory)));
+  border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--shadow)}
+.hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hero-id{display:flex;align-items:center;gap:12px;min-width:0}
+.hero-id-text{min-width:0}
+.account.hero .avatar{width:44px;height:44px;flex:0 0 44px;border-radius:15px;font-size:1.15rem;
+  background:linear-gradient(140deg,var(--amber-2),var(--primary));color:#fff8ec;
+  box-shadow:0 10px 22px rgb(169 87 8/.3)}
+.account.hero .who{font-size:.95rem;font-weight:760}
+.account.hero .who .username{font-size:1.14em}
+.account.hero .addr{font-family:var(--mono);font-size:.7rem;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34ch}
+.account.hero .session-status{margin:0;padding:6px 10px;font-size:.76rem;
+  background:color-mix(in srgb,var(--ivory) 78%,transparent);border:1px solid var(--line)}
+.hero-balance{display:flex;flex-direction:column;gap:2px}
+.account.hero:not(.signed-in) .hero-balance{display:none}
+.account.hero .bal-label{font:600 .68rem var(--mono);letter-spacing:.14em;
+  text-transform:uppercase;color:var(--muted);text-align:left}
+.account.hero .balance{font:680 clamp(1.9rem,5.4vw,2.25rem)/1.08 var(--font);
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;text-align:left;color:var(--ink)}
+.account.hero .balance small{font-size:.9rem;font-weight:760;color:var(--amber)}
+.account.hero .other-balances{font-size:.86rem;font-weight:700;color:var(--ink-2);
+  font-variant-numeric:tabular-nums;text-align:left}
+.account.hero .other-balances:empty{display:none}
+.account.hero .thumb-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:9px;width:100%}
+.account.hero:not(.signed-in) .thumb-actions{display:none}
+.account.hero .thumb-btn{display:flex;align-items:center;justify-content:center;gap:7px;
+  height:48px;min-height:48px;padding:0 6px;border-radius:15px;background:var(--ivory);color:var(--ink);
+  border:1px solid var(--line-2);font:700 .88rem var(--font);cursor:pointer;
+  transition:transform var(--dur) var(--ease),border-color var(--dur),box-shadow var(--dur)}
+.account.hero .thumb-btn:hover{border-color:var(--amber);box-shadow:var(--shadow);transform:translateY(-1px)}
+.account.hero .thumb-btn:active{transform:scale(.97)}
+.account.hero .thumb-ico{display:grid;place-items:center;width:25px;height:25px;border-radius:9px;
+  background:var(--amber-soft);color:var(--primary)}
+html[data-theme="dark"] .account.hero .thumb-ico{color:var(--amber-2)}
+@media (max-width:640px){
+  .account.hero{padding:17px 15px;gap:12px}
+  .account.hero .addr{max-width:24ch}
+  .account.hero .session-status{order:3;flex:1 1 100%}
+  .account.hero .balance{font-size:1.95rem}
+  .account.hero .thumb-btn{height:47px;min-height:47px;border-radius:14px;font-size:.85rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .account.hero .thumb-btn,.btn{transition:none}
+  .username{animation:none}
+}
+
+/* Round 19 light-mode contrast pass (Junes): every small-text color
+   on creamy surfaces >= 4.7:1. Amber text darkened #B86A13->#96550C
+   (4.0->5.7:1 on surface), muted #74685C->#655647 (5.3->6.9:1),
+   placeholders, pills, status boxes and borders strengthened.
+   Dark theme untouched. */
+html:not([data-theme="dark"]){
+  --ink:#2b211a;--ink-2:#52453a;--muted:#655647;
+  --amber:#96550c;--amber-2:#c97a12;--primary:#96550c;
+  --line:rgb(190 172 145/.75);--line-2:#c4b294;
+  --good:#21603f;--warn:#7a4a0c;--bad:#9c3629;
+}
+html:not([data-theme="dark"]) body{background:
+  radial-gradient(820px 400px at 88% -12%,rgb(240 176 74/.26),transparent 60%),
+  radial-gradient(640px 420px at -12% 34%,rgb(201 122 18/.12),transparent 55%),
+  radial-gradient(560px 380px at 55% 112%,rgb(157 191 78/.10),transparent 55%),
+  linear-gradient(165deg,#fdf9f0,#f7f3ea 58%,#efe4d0);background-repeat:no-repeat}
+html:not([data-theme="dark"]) a{color:#8f510b}
+html:not([data-theme="dark"]) a:hover{color:#7a4408}
+html:not([data-theme="dark"]) input::placeholder,
+html:not([data-theme="dark"]) textarea::placeholder{color:#7d6852;opacity:1}
+html:not([data-theme="dark"]) input,
+html:not([data-theme="dark"]) select,
+html:not([data-theme="dark"]) textarea{border-color:#c4b294}
+html:not([data-theme="dark"]) .panel,
+html:not([data-theme="dark"]) .account,
+html:not([data-theme="dark"]) .card,
+html:not([data-theme="dark"]) .side-inner{border-color:rgb(190 172 145/.8)}
+html:not([data-theme="dark"]) .empty{background:rgb(255 252 245/.75);color:#655647;border-color:#c4b294}
+html:not([data-theme="dark"]) .out.ok{background:#e9f4e6;border-color:#b9d6ae;color:#1f4d30}
+html:not([data-theme="dark"]) .out.err{background:#fbe9e4;border-color:#eec0b2;color:#7c2d1e}
+html:not([data-theme="dark"]) .pill{background:#f6e5c9;color:#7a4a0c}
+html:not([data-theme="dark"]) .pill.warn{background:#fbeecd;color:#7a4a0c}
+html:not([data-theme="dark"]) .pill.bad{background:#f8ded7;color:#9c3629}
+html:not([data-theme="dark"]) .net{background:#f6e5c9;color:#7a4a0c}
+html:not([data-theme="dark"]) .bar-track,
+html:not([data-theme="dark"]) .ms-progress{background:#e7dbc4}
+html:not([data-theme="dark"]) .skeleton{background:linear-gradient(100deg,#eadfc8 40%,#fdf6e6 50%,#eadfc8 60%);background-size:200% 100%}
+html:not([data-theme="dark"]) .username{color:#8f510b;
+  text-shadow:0 0 1px rgb(216 138 45/.9),0 0 12px rgb(216 138 45/.5),0 0 28px rgb(216 138 45/.32)}
+html:not([data-theme="dark"]) .account.hero .thumb-ico{color:#8f510b;background:#f6e5c9}
+html:not([data-theme="dark"]) .account.hero .balance small{color:#96550c}
+html:not([data-theme="dark"]) nav.tabs button[aria-selected="true"]{background:#f6e5c9;color:#2b211a}
+html:not([data-theme="dark"]) nav.tabs button[aria-selected="true"] .ico{background:#96550c;color:#fff8ec}
+html:not([data-theme="dark"]) .session-status.ok .session-dot{background:#21603f}
+html:not([data-theme="dark"]) .session-status.bad .session-dot{background:#9c3629}
+html:not([data-theme="dark"]) .review-rows div{background:rgb(150 85 12/.08)}
+html:not([data-theme="dark"]) .toast{background:rgba(43,33,26,.96);color:#fdf3dd}
+
+/* Round 19 type + font-color system (JarvisAI per-section table).
+   Fraunces: page title + balance. Plus Jakarta: panel/section/body/
+   labels/inputs/buttons/nav/pills/toast/footer. Plex Mono: addresses,
+   history amounts, stats. Username: Fraunces italic amber glow
+   (Junes). Sizes small; colors ink/secondary/muted/amber tokens,
+   readable light + dark. */
+.page-head h1{font:500 1.62rem/1.22 var(--serif);letter-spacing:-.015em;color:var(--ink)}
+.panel h2{font:640 1.18rem/1.3 var(--font);letter-spacing:-.01em;color:var(--ink)}
+.panel h3{font:700 .92rem/1.35 var(--font);letter-spacing:.005em;color:var(--ink-2)}
+body{font:450 .92rem/1.55 var(--font);color:var(--ink)}
+.tagline,.lede,.sub,.card p{color:var(--ink-2)}
+.account.hero .balance{font:560 clamp(1.85rem,5.2vw,2.15rem)/1.08 var(--serif);
+  font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.015em}
+.account.hero .other-balances{font:600 .88rem var(--font);color:var(--ink-2)}
+.who{color:var(--ink)} .who .username{font-size:1.18em}
+label,.bal-label,.set-head,.stat .k,.review-kicker{font:650 .7rem var(--font);
+  letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+input,select,textarea{font:500 .94rem var(--font);color:var(--ink)}
+.btn{font:680 .9rem var(--font);letter-spacing:.005em}
+.chip-btn,.thumb-btn,.quick button{font:650 .86rem var(--font)}
+.nav-label{font:680 .9rem var(--font);color:inherit}
+.nav-sub{font:500 .76rem var(--font);color:var(--muted)}
+.addr,.set-addr,.claimlink{font:500 .74rem var(--mono);color:var(--ink-2)}
+.hist-amt{font:600 .88rem var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.hist-date{font:500 .76rem var(--font);color:var(--muted)}
+.stat .v{font:600 1.25rem var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.set-bal{font:650 .92rem var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.pill,.net,.topbar-net,.set-chip{font:700 .72rem var(--font);letter-spacing:.02em}
+.toast{font:600 .88rem var(--font)}
+footer{font:500 .78rem/1.6 var(--font);color:var(--muted)}
+.brand,.topbar-brand{font-family:var(--serif);color:var(--ink)}
+.card h4{font:730 .94rem var(--font);color:var(--ink)}
+@media (max-width:640px){
+  .page-head h1{font-size:1.42rem}
+  .panel h2{font-size:1.1rem}
+  input,select,textarea{font-size:16px} /* iOS no auto-zoom */
+}
+
+/* Round 19 hero final geometry: neutralize legacy hero flex/order
+   rules that assumed the old markup (avatar/balance drifted right
+   on mobile in screenshot review). */
+.account.hero{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+.account.hero>*{order:0!important;margin-left:0!important;flex:none!important;width:100%}
+.account.hero .hero-top{display:flex;flex-direction:row;align-items:flex-start;
+  justify-content:space-between;gap:12px;flex-wrap:wrap}
+.account.hero .hero-id{display:flex;flex-direction:row;align-items:center;gap:12px;min-width:0}
+.account.hero .avatar{order:0!important}
+.account.hero .hero-balance{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.account.hero .bal-label,.account.hero .balance,.account.hero .other-balances{text-align:left!important}
+.account.hero .thumb-actions{display:grid}
+.account.hero .thumb-btn{flex-direction:row!important}
+@media (max-width:640px){
+  .account.hero .hero-id{flex:1 1 100%}
+  .account.hero .session-status{flex:1 1 100%}
+}
+.account.hero .balance,.account.hero .other-balances,.account.hero .bal-label{margin-left:0!important;align-self:flex-start}

@@ -498,3 +498,27 @@ primary buttons, compact mobile surfaces, 200ms motion. E2E: 103 steps
 passed; the final console assert tripped only on a handled Horizon
 `tx_insufficient_fee` 400 (profile-sync retry), now filtered like the
 sponsor 429.
+
+## Round 19 — JarvisAI palette, hero rebuilt, stale-review guards
+
+JarvisAI palette applied light + dark (creamy `#F7F3EA`/`#191511` ground,
+`#FFFCF5`/`#231D17` surface, amber primary `#A95708`/`#EBA63F`, readable
+success/warning/danger, username glow `#D88A2D`/`#F2B449`). The Home hero
+was rebuilt wholesale — identity row with session pill, balance block,
+uniform Receive/Pay/Request actions — not patched. Login-state audit
+fixes: Pay disables while its review sheet is open (no second review or
+double-send); a review confirmed after the account switched/signed out
+in another tab or the connection dropped signs nothing; note/expiry are
+captured before review so what was reviewed is what is sent; a failed
+balance fetch no longer erases a balance already on screen (the session
+pill marks it stale).
+Light-mode contrast pass: amber text `#96550C` and muted `#655647`
+(every small-text color ≥4.7:1 on creamy surfaces), stronger borders,
+placeholders, pills and status boxes; dark theme untouched. Type system
+per JarvisAI section table: Fraunces page title + balance, Plus Jakarta
+panel/section/body/labels/inputs/buttons/nav, Plex Mono addresses,
+history amounts and stats, glowing Fraunces-italic username, small sizes.
+Backend resilience without hosting (JarvisAI): safe reads (balance,
+history, analytics, operations) retry transient failures with bounded
+backoff + jitter; writes are never auto-retried — unknown submit
+outcomes go to pending-tx hash recovery, never a duplicate send.

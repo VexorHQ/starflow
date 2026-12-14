@@ -64,26 +64,27 @@
   </div>
 
   <div class="account hero" id="account-card">
-    <div class="who-line">
-      <div class="avatar" id="avatar" aria-hidden="true">✦</div>
-      <div>
-        <div class="who" id="who">No account yet — pick a username to begin.</div>
-        <div class="addr" id="addr"></div>
+    <div class="hero-top">
+      <div class="hero-id">
+        <div class="avatar" id="avatar" aria-hidden="true">✦</div>
+        <div class="hero-id-text">
+          <div class="who" id="who">No account yet — pick a username to begin.</div>
+          <div class="addr" id="addr"></div>
+        </div>
       </div>
+      <div class="session-status" id="session-status" role="status" aria-live="polite"><span class="session-dot" aria-hidden="true"></span><span id="session-status-text">Checking Stellar testnet…</span><button class="session-refresh" id="session-refresh" type="button">Reconnect</button></div>
     </div>
-    <div class="bal-block">
+    <div class="hero-balance">
       <div class="bal-label">Balance</div>
       <div class="balance"><span id="balance">—</span> <small>XLM</small></div>
-      <div class="who" id="other-balances" style="text-align:right"></div>
+      <div class="other-balances" id="other-balances"></div>
     </div>
-    <div class="session-status" id="session-status" role="status" aria-live="polite"><span class="session-dot" aria-hidden="true"></span><span id="session-status-text">Checking Stellar testnet…</span><button class="session-refresh" id="session-refresh" type="button">Reconnect</button></div>
     <div class="thumb-actions" role="group" aria-label="Quick money actions">
-      <button class="thumb-btn primary" id="receive-link" type="button"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13m0 0 5-5m-5 5-5-5"/></svg></span><span class="thumb-label">Receive</span></button>
-      <button class="thumb-btn" type="button" data-jump="pay" aria-label="Pay someone"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V7m0 0 5 5m-5-5-5 5"/></svg></span><span class="thumb-label">Pay</span></button>
-      <button class="thumb-btn" type="button" data-jump="pay" data-focus="request-amount"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></span><span class="thumb-label">Request</span></button>
+      <button class="thumb-btn" id="receive-link" type="button"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13m0 0 5-5m-5 5-5-5"/></svg></span><span class="thumb-label">Receive</span></button>
+      <button class="thumb-btn" type="button" data-jump="pay" aria-label="Pay someone"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V7m0 0 5 5m-5-5-5 5"/></svg></span><span class="thumb-label">Pay</span></button>
+      <button class="thumb-btn" type="button" data-jump="pay" data-focus="request-amount"><span class="thumb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg></span><span class="thumb-label">Request</span></button>
     </div>
   </div>
-
 
   <div class="out" id="receive-out"></div>
   <div id="attention" aria-live="polite"></div>
